@@ -292,6 +292,8 @@ export const GamePlayView: React.FC<GamePlayViewProps> = ({
         </div>
       ) : (
         <PanoramaViewer
+          lat={activeLocation.lat}
+          lng={activeLocation.lng}
           imageUrl={activeLocation.imageUrl}
           isPano={activeLocation.isPano}
           compassAngle={activeLocation.compassAngle}

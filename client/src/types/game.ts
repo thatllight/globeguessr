@@ -28,7 +28,7 @@ export interface PanoramaLocation {
   imageUrl: string;
   compassAngle: number;
   isPano: boolean;
-  source: 'mapillary' | 'panoramax' | 'wikimedia' | 'custom';
+  source: 'streetview' | 'mapillary' | 'panoramax' | 'wikimedia' | 'custom';
   title: string;
   country: string;
   countryCode: string;
@@ -165,10 +165,12 @@ export interface MPRoundStartPayload {
   endsAt: number | null;
   panorama: {
     id: string;
+    lat: number;
+    lng: number;
     imageUrl: string;
     compassAngle: number;
     isPano: boolean;
-    source: 'mapillary' | 'panoramax' | 'wikimedia' | 'custom';
+    source: 'streetview' | 'mapillary' | 'panoramax' | 'wikimedia' | 'custom';
   };
 }
 

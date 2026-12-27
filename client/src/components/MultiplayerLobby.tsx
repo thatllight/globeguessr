@@ -460,6 +460,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
       <div className="game-stage">
         {emotesOverlay}
         <PanoramaViewer
+          lat={roundStart.panorama.lat}
+          lng={roundStart.panorama.lng}
           imageUrl={roundStart.panorama.imageUrl}
           isPano={roundStart.panorama.isPano}
           compassAngle={roundStart.panorama.compassAngle}

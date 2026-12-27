@@ -242,10 +242,12 @@ export class RoomManager {
       endsAt: room.roundEndsAt,
       panorama: {
         id: target.id,
+        lat: target.lat,
+        lng: target.lng,
         imageUrl: target.imageUrl,
         compassAngle: target.compassAngle ?? 0,
-        isPano: Boolean(target.isPano),
-        source: target.source || 'wikimedia',
+        isPano: true,
+        source: target.source === 'mapillary' || target.source === 'panoramax' ? target.source : 'streetview',
       },
     });
     this.broadcastRoom(room);

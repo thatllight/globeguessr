@@ -2,14 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { EyeOff, Lock, Move, Navigation, ZoomIn, ZoomOut } from 'lucide-react';
 import { PanoramaNeighbor, Ruleset } from '../types/game';
-import { generateProcedural360DataUrl } from '../services/proceduralPanorama';
 
 interface PanoramaViewerProps {
+  lat: number;
+  lng: number;
   imageUrl: string;
   isPano: boolean;
   compassAngle: number;
   ruleset: Ruleset;
-  source: string;
+  source: 'streetview' | 'mapillary' | 'panoramax' | 'wikimedia' | 'custom';
   neighbors?: PanoramaNeighbor[];
   blinkDurationSec?: number;
   resetToken: number;
@@ -17,18 +18,15 @@ interface PanoramaViewerProps {
   onStepToNeighbor?: (neighbor: PanoramaNeighbor) => void;
 }
 
-function resolveInitialImageUrl(url: string): string {
-  if (!url || url.startsWith('data:') || url.startsWith('/')) return url;
-  const isLocalBackend =
-    typeof window !== 'undefined' &&
-    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-  if (isLocalBackend) {
-    return `/api/image-proxy?url=${encodeURIComponent(url)}`;
-  }
-  return url;
+function buildStreetViewEmbedUrl(lat: number, lng: number, heading = 0): string {
+  const h = Math.round(((heading % 360) + 360) % 360);
+  // Keyless official Google Street View Embed (same approach as OpenGuessr)
+  return `https://www.google.com/maps/embed?origin=mfe&pb=!6m6!1m5!2m2!1d${lat.toFixed(6)}!2d${lng.toFixed(6)}!4f${h}!5f1`;
 }
 
 export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
+  lat,
+  lng,
   imageUrl,
   isPano,
   compassAngle,
@@ -41,40 +39,23 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
   onStepToNeighbor,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [useStreetView, setUseStreetView] = useState<boolean>(
+    source === 'streetview' || !imageUrl
+  );
   const [loading, setLoading] = useState(true);
-  const [effectiveUrl, setEffectiveUrl] = useState<string>(() => resolveInitialImageUrl(imageUrl));
-  const [effectiveIsPano, setEffectiveIsPano] = useState<boolean>(isPano);
-  const [effectiveSource, setEffectiveSource] = useState<string>(source);
 
-  // Sync when props change
+  // Sync when round/location changes
   useEffect(() => {
+    setUseStreetView(source === 'streetview' || !imageUrl);
     setLoading(true);
-    setEffectiveUrl(resolveInitialImageUrl(imageUrl));
-    setEffectiveIsPano(isPano);
-    setEffectiveSource(source);
-  }, [imageUrl, isPano, source]);
-
-  const activateProcedural360Fallback = () => {
-    // If local proxy failed, try direct URL once before procedural 360° fallback
-    if (effectiveUrl.startsWith('/api/image-proxy') && imageUrl && !imageUrl.startsWith('/')) {
-      setEffectiveUrl(imageUrl);
-      return;
-    }
-    const dataUrl = generateProcedural360DataUrl(imageUrl || String(compassAngle), compassAngle);
-    if (dataUrl) {
-      setEffectiveUrl(dataUrl);
-      setEffectiveIsPano(true);
-      setEffectiveSource('360° synthetic');
-    } else {
-      setLoading(false);
-    }
-  };
+    onHeadingChange(compassAngle);
+  }, [lat, lng, imageUrl, source, resetToken, compassAngle]);
 
   // Blink mode state
   const [blinkHidden, setBlinkHidden] = useState(false);
   const [blinkRemainingMs, setBlinkRemainingMs] = useState(0);
 
-  // Flat panoramic pan/zoom state (when effectiveIsPano === false)
+  // Flat panoramic pan/zoom state (for non-360 Panoramax/Mapillary/Custom photos)
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1.18);
   const dragRef = useRef<{ active: boolean; startX: number; startY: number; origX: number; origY: number }>({
@@ -85,7 +66,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
     origY: 0,
   });
 
-  // 360 Three.js spherical camera angles
+  // 360 Three.js spherical camera angles (for 360° Panoramax/Mapillary equirectangular photos)
   const sphereStateRef = useRef({ lon: 0, lat: 0, fov: 75 });
 
   const canPanZoom = ruleset !== 'nmpz';
@@ -96,10 +77,9 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
     setPan({ x: 0, y: 0 });
     setZoom(1.18);
     sphereStateRef.current = { lon: 0, lat: 0, fov: 75 };
-    onHeadingChange(compassAngle);
-  }, [imageUrl, resetToken, compassAngle]);
+  }, [imageUrl, resetToken, lat, lng]);
 
-  // Blink countdown triggered once image finishes loading
+  // Blink countdown triggered once panorama finishes loading
   useEffect(() => {
     setBlinkHidden(false);
     if (!blinkDurationSec || blinkDurationSec <= 0 || loading) {
@@ -119,23 +99,18 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
       }
     }, 50);
     return () => clearInterval(interval);
-  }, [blinkDurationSec, loading, imageUrl]);
+  }, [blinkDurationSec, loading, lat, lng, imageUrl]);
 
-  // Keyboard W/A/S/D and Arrow panning
+  // Keyboard W/A/S/D and Arrow panning (for photo / Three.js 360 modes)
   useEffect(() => {
-    if (!canPanZoom) return;
+    if (!canPanZoom || useStreetView) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
       if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
         return;
       }
-      if (effectiveIsPano) {
+      if (isPano) {
         const st = sphereStateRef.current;
         if (key === 'a' || key === 'arrowleft') st.lon -= 8;
         if (key === 'd' || key === 'arrowright') st.lon += 8;
@@ -162,11 +137,11 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canPanZoom, effectiveIsPano, compassAngle, zoom, onHeadingChange]);
+  }, [canPanZoom, useStreetView, isPano, compassAngle, zoom, onHeadingChange]);
 
-  // Three.js WebGL 360° Equirectangular renderer (active when effectiveIsPano === true)
+  // Three.js WebGL 360° Equirectangular renderer (for real Panoramax / Mapillary 360° images)
   useEffect(() => {
-    if (!effectiveIsPano || !containerRef.current) return;
+    if (useStreetView || !isPano || !imageUrl || !containerRef.current) return;
     setLoading(true);
 
     const container = containerRef.current;
@@ -193,12 +168,12 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
       container.innerHTML = '';
       container.appendChild(renderer.domElement);
     } catch {
-      setLoading(false);
+      setUseStreetView(true);
       return;
     }
 
     textureLoader.load(
-      effectiveUrl,
+      imageUrl,
       (tex) => {
         tex.colorSpace = THREE.SRGBColorSpace;
         material.map = tex;
@@ -208,11 +183,8 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
       },
       undefined,
       () => {
-        if (!effectiveUrl.startsWith('data:')) {
-          activateProcedural360Fallback();
-        } else {
-          setLoading(false);
-        }
+        // Fallback to real interactive Google Street View at the exact coordinates
+        setUseStreetView(true);
       }
     );
 
@@ -251,25 +223,25 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
       renderer?.dispose();
       container.innerHTML = '';
     };
-  }, [effectiveUrl, effectiveIsPano]);
+  }, [imageUrl, isPano, useStreetView]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
-    if (!canPanZoom || blinkHidden) return;
+    if (!canPanZoom || blinkHidden || useStreetView) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dragRef.current = {
       active: true,
       startX: e.clientX,
       startY: e.clientY,
-      origX: effectiveIsPano ? sphereStateRef.current.lon : pan.x,
-      origY: effectiveIsPano ? sphereStateRef.current.lat : pan.y,
+      origX: isPano ? sphereStateRef.current.lon : pan.x,
+      origY: isPano ? sphereStateRef.current.lat : pan.y,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current.active || !canPanZoom) return;
+    if (!dragRef.current.active || !canPanZoom || useStreetView) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    if (effectiveIsPano) {
+    if (isPano) {
       sphereStateRef.current.lon = dragRef.current.origX - dx * 0.18;
       sphereStateRef.current.lat = Math.max(-82, Math.min(82, dragRef.current.origY + dy * 0.16));
       onHeadingChange((compassAngle + sphereStateRef.current.lon + 360) % 360);
@@ -288,8 +260,8 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
-    if (!canPanZoom || blinkHidden) return;
-    if (effectiveIsPano) {
+    if (!canPanZoom || blinkHidden || useStreetView) return;
+    if (isPano) {
       sphereStateRef.current.fov = Math.max(35, Math.min(95, sphereStateRef.current.fov + e.deltaY * 0.05));
     } else {
       setZoom((z) => Math.max(1.05, Math.min(3.2, z - e.deltaY * 0.0012)));
@@ -297,29 +269,85 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
   };
 
   const adjustZoom = (delta: number) => {
-    if (!canPanZoom) return;
-    if (effectiveIsPano) {
+    if (!canPanZoom || useStreetView) return;
+    if (isPano) {
       sphereStateRef.current.fov = Math.max(35, Math.min(95, sphereStateRef.current.fov - delta * 12));
     } else {
       setZoom((z) => Math.max(1.05, Math.min(3.2, z + delta * 0.28)));
     }
   };
 
+  const embedUrl = buildStreetViewEmbedUrl(lat, lng, compassAngle);
+  const badgeLabel = useStreetView ? 'Street View 360°' : source;
+
   return (
     <div
       className="pano-container"
-      style={{ cursor: canPanZoom && !blinkHidden ? 'grab' : 'default' }}
+      style={{ cursor: !useStreetView && canPanZoom && !blinkHidden ? 'grab' : 'default' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onWheel={handleWheel}
     >
-      {/* 360° Three.js WebGL Mount */}
-      {effectiveIsPano && <div ref={containerRef} style={{ width: '100%', height: '100%' }} />}
+      {/* 1. REAL INTERACTIVE 360° GOOGLE STREET VIEW EMBED (Keyless, Free, Real Streets) */}
+      {useStreetView && (
+        <div style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
+          <iframe
+            key={`${lat.toFixed(5)}-${lng.toFixed(5)}-${resetToken}`}
+            src={embedUrl}
+            title="360° Street View Panorama"
+            loading="eager"
+            referrerPolicy="no-referrer"
+            allowFullScreen
+            onLoad={() => setLoading(false)}
+            style={{
+              width: '100%',
+              height: 'calc(100% + 48px)',
+              border: 0,
+              marginTop: 0,
+              filter: blinkHidden ? 'blur(40px) brightness(0.1)' : 'none',
+            }}
+          />
 
-      {/* High-Res Interactive Panoramic Image Stage */}
-      {!effectiveIsPano && (
+          {/* Anti-Spoiler Shield covering Google's top-left address/city card */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: 340,
+              height: 112,
+              background: 'linear-gradient(135deg, rgba(9, 14, 19, 0.96) 55%, rgba(9, 14, 19, 0) 100%)',
+              pointerEvents: 'auto',
+              zIndex: 12,
+            }}
+          />
+
+          {/* NMPZ Freeze Shield — blocks all pan, zoom & movement */}
+          {ruleset === 'nmpz' && (
+            <div
+              aria-label="NMPZ Sperre aktiv"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                zIndex: 14,
+                background: 'transparent',
+                cursor: 'not-allowed',
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {/* 2. REAL 360° THREE.JS SPHERE (Panoramax / Mapillary Equirectangular) */}
+      {!useStreetView && isPano && (
+        <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      )}
+
+      {/* 3. REAL HIGH-RES PHOTO STAGE (Panoramax / Mapillary / Custom Photo) */}
+      {!useStreetView && !isPano && (
         <div
           style={{
             position: 'absolute',
@@ -331,15 +359,14 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
           }}
         >
           <img
-            src={effectiveUrl}
+            src={imageUrl}
             alt="Street-Level Panorama"
             referrerPolicy="no-referrer"
             draggable={false}
-            onLoad={() => {
-              setLoading(false);
-            }}
+            onLoad={() => setLoading(false)}
             onError={() => {
-              activateProcedural360Fallback();
+              // Seamless fallback to real Google Street View at the exact coordinates
+              setUseStreetView(true);
             }}
             style={{
               width: '100%',
@@ -355,7 +382,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
 
       {/* Loading Shimmer */}
       {loading && (
-        <div className="blink-veil" style={{ background: 'rgba(8, 13, 19, 0.88)' }}>
+        <div className="blink-veil" style={{ background: 'rgba(8, 13, 19, 0.85)', pointerEvents: 'none' }}>
           <div
             style={{
               width: 44,
@@ -367,7 +394,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
             }}
           />
           <span style={{ color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-            Lade Straßenpanorama ({effectiveSource})…
+            Lade echtes 360°-Straßenpanorama ({badgeLabel})…
           </span>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
@@ -440,13 +467,10 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
               <Move size={12} /> No Move
             </span>
           )}
-          {effectiveIsPano && <span className="badge badge-emerald">360°</span>}
-          <span className="badge" style={{ background: 'rgba(10,16,22,0.72)' }}>
-            {effectiveSource}
-          </span>
+          <span className="badge badge-emerald">{badgeLabel}</span>
         </div>
 
-        {canPanZoom && !blinkHidden && (
+        {!useStreetView && canPanZoom && !blinkHidden && (
           <div style={{ display: 'flex', gap: 6 }}>
             <button
               className="btn btn-icon glass"
@@ -468,8 +492,8 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
         )}
       </div>
 
-      {/* Move Mode Neighbor Street Arrows */}
-      {canMove && !blinkHidden && neighbors.length > 0 && onStepToNeighbor && (
+      {/* Move Mode Neighbor Street Arrows (for Panoramax / Mapillary sequences) */}
+      {!useStreetView && canMove && !blinkHidden && neighbors.length > 0 && onStepToNeighbor && (
         <div className="move-arrows-bar">
           <span style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', paddingLeft: 6 }}>
             Bewegen:
@@ -483,10 +507,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
               onClick={() => onStepToNeighbor(nb)}
               title={`Richtung ${nb.bearing}°`}
             >
-              <Navigation
-                size={13}
-                style={{ transform: `rotate(${nb.bearing}deg)` }}
-              />
+              <Navigation size={13} style={{ transform: `rotate(${nb.bearing}deg)` }} />
               {nb.bearing}°
             </button>
           ))}
