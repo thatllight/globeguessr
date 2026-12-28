@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { Award, ExternalLink, Home, RotateCcw, Trophy } from 'lucide-react';
 import { GameConfig, MedalTier, RoundGuessRecord } from '../types/game';
 import { computeMedal, formatDistance } from '../services/geoService';
+import { createPinIcon, createTargetFlagIcon, MAP_TILE_PROVIDERS } from '../utils/mapPins';
 
 interface GameSummaryViewProps {
   config: GameConfig;
@@ -36,37 +37,27 @@ export const GameSummaryView: React.FC<GameSummaryViewProps> = ({
   useEffect(() => {
     if (!mapElRef.current) return;
     const map = L.map(mapElRef.current, { center: [20, 0], zoom: 2, worldCopyJump: true });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 18,
-      className: 'osm-dark-tiles',
+    L.tileLayer(MAP_TILE_PROVIDERS.dark.url, {
+      attribution: MAP_TILE_PROVIDERS.dark.attribution,
+      maxZoom: MAP_TILE_PROVIDERS.dark.maxZoom,
+    }).addTo(map);
+    L.tileLayer(MAP_TILE_PROVIDERS.dark.overlayUrl, {
+      maxZoom: MAP_TILE_PROVIDERS.dark.maxZoom,
     }).addTo(map);
 
     const points: L.LatLngExpression[] = [];
     records.forEach((rec) => {
       const t: [number, number] = [rec.target.lat, rec.target.lng];
       points.push(t);
-      L.circleMarker(t, {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#f59e0b',
-        fillOpacity: 1,
-      })
+      L.marker(t, { icon: createTargetFlagIcon() })
         .addTo(map)
         .bindPopup(`<b>Runde ${rec.roundNumber}:</b> ${rec.target.title}`);
 
       if (rec.guess) {
         const g: [number, number] = [rec.guess.lat, rec.guess.lng];
         points.push(g);
-        L.circleMarker(g, {
-          radius: 5,
-          color: '#ffffff',
-          weight: 2,
-          fillColor: '#10b981',
-          fillOpacity: 1,
-        }).addTo(map);
-        L.polyline([g, t], { color: '#10b981', weight: 2, dashArray: '5, 5', opacity: 0.8 }).addTo(map);
+        L.marker(g, { icon: createPinIcon('#10b981', String(rec.roundNumber)) }).addTo(map);
+        L.polyline([g, t], { color: '#10b981', weight: 2.5, dashArray: '6, 6', opacity: 0.85 }).addTo(map);
       }
     });
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Layers, Maximize2, Minimize2, Pin, PinOff, Send } from 'lucide-react';
+import { createPinIcon, MAP_TILE_PROVIDERS, MapTileKey } from '../utils/mapPins';
 
 interface GuessMiniMapProps {
   guess: { lat: number; lng: number } | null;
@@ -14,42 +15,9 @@ interface GuessMiniMapProps {
   pinned: boolean;
   onToggleExpand: () => void;
   onTogglePin: () => void;
+  pinColor?: string;
+  pinLabel?: string;
 }
-
-type TileLayerKey = 'osm' | 'dark' | 'topo';
-
-const TILE_LAYERS: Record<TileLayerKey, { label: string; url: string; attribution: string; className?: string }> = {
-  osm: {
-    label: 'OSM',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors',
-  },
-  dark: {
-    label: 'Dark',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors',
-    className: 'osm-dark-tiles',
-  },
-  topo: {
-    label: 'Topo',
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap &copy; OpenTopoMap',
-  },
-};
-
-const guessPinIcon = L.divIcon({
-  className: 'tg-guess-pin',
-  html: `<div style="
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: #10b981;
-    border: 3px solid #ffffff;
-    box-shadow: 0 0 0 4px rgba(16,185,129,0.35), 0 4px 12px rgba(0,0,0,0.6);
-  "></div>`,
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-});
 
 export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   guess,
@@ -63,16 +31,44 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   pinned,
   onToggleExpand,
   onTogglePin,
+  pinColor = '#10b981',
+  pinLabel = '',
 }) => {
   const mapElRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const tileRef = useRef<L.TileLayer | null>(null);
+  const tileGroupRef = useRef<L.LayerGroup | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
 
   const [hovered, setHovered] = useState(false);
-  const [tileKey, setTileKey] = useState<TileLayerKey>('osm');
+  const [tileKey, setTileKey] = useState<MapTileKey>('street');
+  const [isMobile, setIsMobile] = useState<boolean>(
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
 
   const isBig = expanded || pinned || hovered;
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const applyTileLayer = (map: L.Map, key: MapTileKey) => {
+    if (tileGroupRef.current) {
+      map.removeLayer(tileGroupRef.current);
+    }
+    const cfg = MAP_TILE_PROVIDERS[key];
+    const group = L.layerGroup();
+    L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      maxZoom: cfg.maxZoom,
+    }).addTo(group);
+    if ('overlayUrl' in cfg && cfg.overlayUrl) {
+      L.tileLayer(cfg.overlayUrl, { maxZoom: cfg.maxZoom }).addTo(group);
+    }
+    group.addTo(map);
+    tileGroupRef.current = group;
+  };
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -87,12 +83,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       worldCopyJump: true,
     });
 
-    const cfg = TILE_LAYERS[tileKey];
-    tileRef.current = L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      maxZoom: 19,
-      className: cfg.className || '',
-    }).addTo(map);
+    applyTileLayer(map, tileKey);
 
     if (initialBounds) {
       const [s, w, n, e] = initialBounds;
@@ -122,6 +113,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
+      tileGroupRef.current = null;
     };
   }, []);
 
@@ -140,18 +132,10 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (tileRef.current) {
-      map.removeLayer(tileRef.current);
-    }
-    const cfg = TILE_LAYERS[tileKey];
-    tileRef.current = L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      maxZoom: 19,
-      className: cfg.className || '',
-    }).addTo(map);
+    applyTileLayer(map, tileKey);
   }, [tileKey]);
 
-  // Update guess marker
+  // Update colored SVG guess pin
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -162,12 +146,14 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       }
       return;
     }
+    const icon = createPinIcon(pinColor, pinLabel);
     if (markerRef.current) {
       markerRef.current.setLatLng([guess.lat, guess.lng]);
+      markerRef.current.setIcon(icon);
     } else {
-      markerRef.current = L.marker([guess.lat, guess.lng], { icon: guessPinIcon }).addTo(map);
+      markerRef.current = L.marker([guess.lat, guess.lng], { icon }).addTo(map);
     }
-  }, [guess]);
+  }, [guess, pinColor, pinLabel]);
 
   // Invalidate size after CSS resize transition
   useEffect(() => {
@@ -175,35 +161,16 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       mapRef.current?.invalidateSize({ animate: false });
     }, 240);
     return () => clearTimeout(t);
-  }, [isBig]);
+  }, [isBig, isMobile, expanded]);
 
   const cycleTiles = () => {
-    const order: TileLayerKey[] = ['osm', 'dark', 'topo'];
+    const order: MapTileKey[] = ['street', 'dark', 'satellite', 'osm'];
     const next = order[(order.indexOf(tileKey) + 1) % order.length];
     setTileKey(next);
   };
 
-  const [isMobile, setIsMobile] = useState<boolean>(
-    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
-  );
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  // Re-invalidate Leaflet size whenever mobile sheet opens
-  useEffect(() => {
-    if (isMobile && expanded) {
-      const t = setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 220);
-      return () => clearTimeout(t);
-    }
-  }, [isMobile, expanded]);
-
   return (
     <>
-      {/* Mobile Compact Floating Trigger when Map Sheet is collapsed */}
       {isMobile && !expanded && (
         <button
           type="button"
@@ -229,10 +196,10 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
               className="btn btn-sm"
               style={{ padding: '4px 8px', fontSize: '0.74rem' }}
               onClick={cycleTiles}
-              title="Kartenstil wechseln"
+              title="Kartenstil wechseln (Weltkarte / Dark / Satellit / OSM)"
             >
               <Layers size={13} />
-              {TILE_LAYERS[tileKey].label}
+              {MAP_TILE_PROVIDERS[tileKey].label}
             </button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>

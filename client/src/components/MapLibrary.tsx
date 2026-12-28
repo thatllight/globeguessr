@@ -5,6 +5,7 @@ import { MapDefinition } from '../types/game';
 import { CITY_MAPS, COUNTRY_MAPS, POPULAR_CITY_PRESETS, WORLD_MAPS } from '../data/maps';
 import { CitySearchResult, searchCity } from '../services/geoService';
 import { findCountryByCode } from '../data/countryGeo';
+import { MAP_TILE_PROVIDERS } from '../utils/mapPins';
 
 interface MapLibraryProps {
   selectedMap: MapDefinition;
@@ -53,8 +54,9 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
         center: [previewCity.lat, previewCity.lng],
         zoom: 11,
       });
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
+      L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
+        attribution: MAP_TILE_PROVIDERS.street.attribution,
+        maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
       }).addTo(previewMapRef.current);
     }
 

@@ -34,6 +34,12 @@ import { formatDistance, reverseGeocode } from '../services/geoService';
 import { PanoramaViewer } from './PanoramaViewer';
 import { Compass } from './Compass';
 import { GuessMiniMap } from './GuessMiniMap';
+import {
+  createPinIcon,
+  createTargetFlagIcon,
+  getPlayerPinColor,
+  MAP_TILE_PROVIDERS,
+} from '../utils/mapPins';
 
 interface MultiplayerLobbyProps {
   stats: PlayerStats;
@@ -44,7 +50,6 @@ interface MultiplayerLobbyProps {
 
 const EMOTES = ['🔥', '🎯', '😱', '👏', '💀', '🌍'];
 const AVATARS = ['🧭', '🌍', '🚀', '🦊', '🦉', '⚡'];
-const PIN_COLORS = ['#10b981', '#0ea5e9', '#f43f5e', '#f59e0b', '#a3e635', '#ec4899', '#14b8a6'];
 
 export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   stats,
@@ -67,6 +72,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   const [roundStart, setRoundStart] = useState<MPRoundStartPayload | null>(null);
   const [activeCoords, setActiveCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [roundResult, setRoundResult] = useState<MPRoundResultPayload | null>(null);
+  const [showFinalPodium, setShowFinalPodium] = useState(false);
   const [heading, setHeading] = useState(0);
   const [resetToken, setResetToken] = useState(0);
   const [guess, setGuess] = useState<{ lat: number; lng: number } | null>(null);
@@ -102,12 +108,14 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
         if (state.status === 'lobby') {
           setRoundStart(null);
           setRoundResult(null);
+          setShowFinalPodium(false);
         }
       },
       onRoundStart: (payload) => {
         setRoundStart(payload);
         setActiveCoords({ lat: payload.panorama.lat, lng: payload.panorama.lng });
         setRoundResult(null);
+        setShowFinalPodium(false);
         setGuess(null);
         setSubmitted(false);
         setCountdownNotice('');
@@ -162,64 +170,56 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
     return () => clearInterval(interval);
   }, [roundStart?.endsAt, roundResult]);
 
-  // Render Leaflet map on Multiplayer Round Results with ALL player pins + polylines
+  // Render Leaflet map on Multiplayer Round Results with consistent per-player SVG pins + polylines
   useEffect(() => {
-    if (!roundResult || !resultMapElRef.current) return;
+    if (!roundResult || showFinalPodium || !resultMapElRef.current) return;
     const map = L.map(resultMapElRef.current, {
       center: [roundResult.target.lat, roundResult.target.lng],
       zoom: 3,
       worldCopyJump: true,
     });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 18,
+    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
+      attribution: MAP_TILE_PROVIDERS.street.attribution,
+      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
     }).addTo(map);
 
+    const rosterIds = room?.players.map((p) => p.id) || [];
     const tLatLng: [number, number] = [roundResult.target.lat, roundResult.target.lng];
     const points: L.LatLngExpression[] = [tLatLng];
 
-    L.circleMarker(tLatLng, {
-      radius: 10,
-      color: '#ffffff',
-      weight: 3,
-      fillColor: '#f59e0b',
-      fillOpacity: 1,
-    })
+    L.marker(tLatLng, { icon: createTargetFlagIcon() })
       .addTo(map)
       .bindPopup(`<b>Ziel:</b> ${roundResult.target.title}`);
 
-    roundResult.results.forEach((res, idx) => {
+    roundResult.results.forEach((res) => {
       if (!res.guess) return;
-      const color = PIN_COLORS[idx % PIN_COLORS.length];
+      const color = getPlayerPinColor(res.playerId, rosterIds);
+      const initial = res.name.trim().slice(0, 1).toUpperCase() || '?';
       const gLatLng: [number, number] = [res.guess.lat, res.guess.lng];
       points.push(gLatLng);
 
-      L.circleMarker(gLatLng, {
-        radius: 7,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 1,
-      })
+      L.marker(gLatLng, { icon: createPinIcon(color, initial) })
         .addTo(map)
-        .bindPopup(`<b>${res.name}</b>: ${res.score} Pkt (${formatDistance(res.distanceKm)})`);
+        .bindPopup(
+          `<b>${res.name}</b><br/>+${res.score.toLocaleString('de-DE')} Pkt · ${formatDistance(res.distanceKm)}`
+        );
 
       L.polyline([gLatLng, tLatLng], {
         color,
         weight: 3,
-        dashArray: '6, 6',
-        opacity: 0.9,
+        dashArray: '7, 7',
+        opacity: 0.92,
       }).addTo(map);
     });
 
     if (points.length >= 2) {
-      map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: 11 });
+      map.fitBounds(L.latLngBounds(points), { padding: [54, 54], maxZoom: 11 });
     }
 
     return () => {
       map.remove();
     };
-  }, [roundResult]);
+  }, [roundResult, showFinalPodium, room?.players]);
 
   const effectiveName = (playerName.trim() || stats.playerName || 'Spieler').slice(0, 20);
 
@@ -314,6 +314,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
 
   const isHost = Boolean(room && room.hostId === myId);
   const me = room?.players.find((p) => p.id === myId);
+  const rosterIds = room?.players.map((p) => p.id) || [];
+  const myPinColor = me ? getPlayerPinColor(me.id, rosterIds) : '#10b981';
 
   const emotesOverlay = (
     <>
@@ -326,9 +328,166 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
     </>
   );
 
-  // 1. MULTIPLAYER ROUND RESULT SCREEN
+  // 0. FINAL MATCH PODIUM & LEADERBOARD SCREEN
+  if (room && roundResult && showFinalPodium) {
+    const podiumMedals = ['🥇', '🥈', '🥉'];
+    const winner = roundResult.leaderboard[0];
+    return (
+      <div className="page-shell" style={{ maxWidth: 960 }}>
+        {emotesOverlay}
+        <div className="glass" style={{ borderRadius: 24, padding: '28px 24px', textAlign: 'center', marginBottom: 20 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            <span className="badge badge-amber">
+              <Trophy size={13} /> ENDERGEBNIS · {roundResult.roundNumber} RUNDEN
+            </span>
+          </div>
+          <h1 className="page-h1" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, marginBottom: 8 }}>
+            <Trophy size={34} color="#facc15" />
+            {roundResult.matchWinner || winner?.name || 'Sieger'} gewinnt!
+          </h1>
+          <p className="page-lead" style={{ marginBottom: 26 }}>
+            {room.settings.mapConfig?.flag || '🌍'} {room.settings.mapConfig?.name} · {room.settings.mode.toUpperCase()}
+          </p>
+
+          {/* Top 3 Podium Cards */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: 14,
+              maxWidth: 740,
+              margin: '0 auto 24px',
+            }}
+          >
+            {roundResult.leaderboard.slice(0, 3).map((p, idx) => {
+              const pinColor = getPlayerPinColor(p.id, rosterIds);
+              return (
+                <div
+                  key={p.id}
+                  className="card"
+                  style={{
+                    padding: 18,
+                    borderColor: idx === 0 ? 'rgba(250, 204, 21, 0.65)' : 'var(--border-subtle)',
+                    background: idx === 0 ? 'rgba(250, 204, 21, 0.08)' : 'rgba(255,255,255,0.03)',
+                  }}
+                >
+                  <div style={{ fontSize: '2rem', marginBottom: 6 }}>{podiumMedals[idx]}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 6 }}>
+                    <span
+                      style={{
+                        width: 12,
+                        height: 12,
+                        borderRadius: '50%',
+                        background: pinColor,
+                        border: '2px solid #fff',
+                        display: 'inline-block',
+                      }}
+                    />
+                    <span style={{ fontWeight: 800, fontSize: '1.06rem' }}>
+                      {p.avatar} {p.name}
+                    </span>
+                  </div>
+                  <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 800, color: '#10b981' }}>
+                    {room.settings.mode === 'duels'
+                      ? `${p.hp.toLocaleString('de-DE')} HP`
+                      : room.settings.mode.startsWith('br-')
+                      ? p.eliminated
+                        ? 'Ausgeschieden'
+                        : `${'❤️'.repeat(p.lives)}`
+                      : `${p.totalScore.toLocaleString('de-DE')} Pkt`}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Complete Ranked Leaderboard */}
+          <div style={{ maxWidth: 740, margin: '0 auto 24px', display: 'grid', gap: 8, textAlign: 'left' }}>
+            {roundResult.leaderboard.map((p, idx) => {
+              const pinColor = getPlayerPinColor(p.id, rosterIds);
+              const isMe = p.id === myId;
+              return (
+                <div
+                  key={p.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '12px 16px',
+                    borderRadius: 12,
+                    background: isMe ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.03)',
+                    border: `1px solid ${isMe ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)'}`,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span className="mono" style={{ fontWeight: 800, width: 28, color: idx === 0 ? '#facc15' : 'var(--text-secondary)' }}>
+                      #{idx + 1}
+                    </span>
+                    <span
+                      style={{
+                        width: 14,
+                        height: 14,
+                        borderRadius: '50%',
+                        background: pinColor,
+                        border: '2px solid #fff',
+                        display: 'inline-block',
+                      }}
+                    />
+                    <span style={{ fontWeight: 700 }}>
+                      {p.avatar} {p.name} {isMe ? '(Du)' : ''}
+                    </span>
+                    {room.settings.teamMode && <span className="badge">Team {p.team}</span>}
+                  </div>
+                  <div className="mono" style={{ fontWeight: 800, color: '#10b981', fontSize: '1.05rem' }}>
+                    {room.settings.mode === 'duels'
+                      ? `${p.hp.toLocaleString('de-DE')} HP`
+                      : `${p.totalScore.toLocaleString('de-DE')} Pkt`}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Emotes + Actions */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, maxWidth: 740, margin: '0 auto' }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {EMOTES.map((em) => (
+                <button key={em} type="button" className="btn btn-icon" onClick={() => sendEmote(em)}>
+                  {em}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button type="button" className="btn" onClick={() => setShowFinalPodium(false)}>
+                Letzte Runde ansehen
+              </button>
+              {isHost ? (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => sessionRef.current?.returnToLobby()}
+                >
+                  Neue Party (Lobby)
+                </button>
+              ) : (
+                <span style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', alignSelf: 'center' }}>
+                  Warte auf Host für neue Runde…
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 1. MULTIPLAYER ROUND RESULT SCREEN (Shows Round Score + Colored Pins after EVERY guess)
   if (room && roundResult) {
     const osmUrl = `https://www.openstreetmap.org/?mlat=${roundResult.target.lat}&mlon=${roundResult.target.lng}#map=15/${roundResult.target.lat}/${roundResult.target.lng}`;
+    const myRoundRes = roundResult.results.find((r) => r.playerId === myId);
+    const myRoundScore = myRoundRes?.score ?? 0;
+    const myRoundPct = Math.min(100, (myRoundScore / 5000) * 100);
+
     return (
       <div className="game-stage" style={{ display: 'flex', flexDirection: 'column', background: 'var(--bg-base)' }}>
         {emotesOverlay}
@@ -342,6 +501,39 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{roundResult.target.title}</div>
             </div>
           </div>
+
+          {/* Prominent Own Round Score Reveal Pill */}
+          {myRoundRes && (
+            <div
+              className="hud-pill"
+              style={{
+                position: 'absolute',
+                bottom: 16,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 500,
+                borderColor: 'rgba(16, 185, 129, 0.55)',
+                padding: '10px 20px',
+              }}
+            >
+              <div>
+                <div className="hud-stat-label">Dein Runden-Score</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                  <span className="mono" style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10b981' }}>
+                    +{myRoundScore.toLocaleString('de-DE')} Pkt
+                  </span>
+                  {myRoundRes.distanceKm != null && (
+                    <span className="mono" style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                      ({formatDistance(myRoundRes.distanceKm)})
+                    </span>
+                  )}
+                </div>
+                <div style={{ width: 200, height: 5, borderRadius: 99, background: 'rgba(255,255,255,0.12)', marginTop: 5, overflow: 'hidden' }}>
+                  <div style={{ width: `${myRoundPct}%`, height: '100%', background: myRoundPct > 75 ? '#10b981' : myRoundPct > 40 ? '#f59e0b' : '#f43f5e' }} />
+                </div>
+              </div>
+            </div>
+          )}
 
           {roundResult.duelSummary && roundResult.duelSummary.damage > 0 && (
             <div
@@ -363,59 +555,62 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </div>
             </div>
           )}
-
-          {roundResult.matchOver && (
-            <div
-              className="hud-pill"
-              style={{
-                position: 'absolute',
-                bottom: 18,
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 500,
-                borderColor: 'rgba(250, 204, 21, 0.6)',
-              }}
-            >
-              <Trophy size={22} color="#facc15" />
-              <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
-                Sieger: {roundResult.matchWinner || '—'}
-              </div>
-            </div>
-          )}
         </div>
 
-        <div className="glass-strong" style={{ padding: '16px 20px', borderTop: '1px solid var(--border-strong)' }}>
+        <div className="glass-strong" style={{ padding: '14px 20px', borderTop: '1px solid var(--border-strong)' }}>
           <div style={{ maxWidth: 1180, margin: '0 auto', display: 'grid', gap: 12 }}>
+            {/* Per-Round + Total Score Cards with Consistent Pin Colors */}
             <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
-              {roundResult.leaderboard.map((p, idx) => (
-                <div
-                  key={p.id}
-                  style={{
-                    minWidth: 175,
-                    padding: '10px 14px',
-                    borderRadius: 12,
-                    background: p.eliminated ? 'rgba(244,63,94,0.08)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${idx === 0 ? 'rgba(16,185,129,0.5)' : 'var(--border-subtle)'}`,
-                    opacity: p.eliminated ? 0.6 : 1,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>
-                      #{idx + 1} {p.avatar} {p.name}
-                    </span>
-                    {room.settings.teamMode && <span className="badge">T{p.team}</span>}
+              {roundResult.leaderboard.map((p, idx) => {
+                const pinColor = getPlayerPinColor(p.id, rosterIds);
+                const rRes = roundResult.results.find((r) => r.playerId === p.id);
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      minWidth: 195,
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      background: p.eliminated ? 'rgba(244,63,94,0.08)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${idx === 0 ? 'rgba(16,185,129,0.5)' : 'var(--border-subtle)'}`,
+                      opacity: p.eliminated ? 0.6 : 1,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontWeight: 700, fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span
+                          style={{
+                            width: 11,
+                            height: 11,
+                            borderRadius: '50%',
+                            background: pinColor,
+                            border: '2px solid #fff',
+                            display: 'inline-block',
+                            flexShrink: 0,
+                          }}
+                        />
+                        #{idx + 1} {p.avatar} {p.name}
+                      </span>
+                      {room.settings.teamMode && <span className="badge">T{p.team}</span>}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 5, gap: 8 }}>
+                      <span className="mono" style={{ fontSize: '0.84rem', color: '#34d399', fontWeight: 700 }}>
+                        +{rRes?.score?.toLocaleString('de-DE') ?? 0}
+                        {rRes?.distanceKm != null ? ` · ${formatDistance(rRes.distanceKm)}` : ''}
+                      </span>
+                      <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                        {room.settings.mode === 'duels'
+                          ? `${p.hp} HP`
+                          : room.settings.mode.startsWith('br-')
+                          ? p.eliminated
+                            ? 'Raus'
+                            : '❤️'.repeat(p.lives)
+                          : `∑ ${p.totalScore.toLocaleString('de-DE')}`}
+                      </span>
+                    </div>
                   </div>
-                  <div className="mono" style={{ fontSize: '0.86rem', marginTop: 4, color: '#10b981', fontWeight: 700 }}>
-                    {room.settings.mode === 'duels'
-                      ? `${p.hp.toLocaleString('de-DE')} HP`
-                      : room.settings.mode.startsWith('br-')
-                      ? p.eliminated
-                        ? 'Ausgeschieden'
-                        : `${'❤️'.repeat(p.lives)}`
-                      : `${p.totalScore.toLocaleString('de-DE')} Pkt`}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -431,24 +626,22 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                 <a href={osmUrl} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
                   <ExternalLink size={14} /> OSM
                 </a>
-                {isHost ? (
-                  roundResult.matchOver ? (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => sessionRef.current?.returnToLobby()}
-                    >
-                      Zurück zur Lobby
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => sessionRef.current?.nextRound()}
-                    >
-                      Nächste Runde <ArrowRight size={16} />
-                    </button>
-                  )
+                {roundResult.matchOver ? (
+                  <button
+                    type="button"
+                    className="btn btn-amber btn-lg"
+                    onClick={() => setShowFinalPodium(true)}
+                  >
+                    <Trophy size={16} /> Siegerehrung &amp; Leaderboard
+                  </button>
+                ) : isHost ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => sessionRef.current?.nextRound()}
+                  >
+                    Nächste Runde <ArrowRight size={16} />
+                  </button>
                 ) : (
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                     Warte auf Host…
@@ -615,6 +808,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           pinned={mapPinned}
           onToggleExpand={() => setMapExpanded((v) => !v)}
           onTogglePin={() => setMapPinned((v) => !v)}
+          pinColor={myPinColor}
+          pinLabel={me?.name?.slice(0, 1) || ''}
         />
       </div>
     );
@@ -847,35 +1042,50 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </div>
 
               <div style={{ display: 'grid', gap: 8 }}>
-                {room.players.map((p) => (
-                  <div
-                    key={p.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      background: 'rgba(255,255,255,0.03)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <span style={{ fontSize: '1.2rem' }}>{p.avatar}</span>
-                      <span style={{ fontWeight: 600 }}>{p.name}</span>
-                      {p.id === room.hostId && (
-                        <span className="badge badge-amber">
-                          <Crown size={11} /> Host
+                {room.players.map((p) => {
+                  const pinColor = getPlayerPinColor(p.id, rosterIds);
+                  return (
+                    <div
+                      key={p.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        background: 'rgba(255,255,255,0.03)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <span
+                          title="Deine Pin-Farbe"
+                          style={{
+                            width: 13,
+                            height: 13,
+                            borderRadius: '50%',
+                            background: pinColor,
+                            border: '2px solid #fff',
+                            display: 'inline-block',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ fontSize: '1.2rem' }}>{p.avatar}</span>
+                        <span style={{ fontWeight: 600 }}>{p.name}</span>
+                        {p.id === room.hostId && (
+                          <span className="badge badge-amber">
+                            <Crown size={11} /> Host
+                          </span>
+                        )}
+                      </div>
+                      {room.settings.teamMode && (
+                        <span className={`badge ${p.team === 'A' ? 'badge-emerald' : 'badge-sky'}`}>
+                          <Shield size={11} /> Team {p.team}
                         </span>
                       )}
                     </div>
-                    {room.settings.teamMode && (
-                      <span className={`badge ${p.team === 'A' ? 'badge-emerald' : 'badge-sky'}`}>
-                        <Shield size={11} /> Team {p.team}
-                      </span>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 

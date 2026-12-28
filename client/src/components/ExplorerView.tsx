@@ -4,6 +4,7 @@ import { Award, Play } from 'lucide-react';
 import { ExplorerProgress, MapDefinition, MedalTier } from '../types/game';
 import { COUNTRIES } from '../data/countryGeo';
 import { COUNTRY_MAPS } from '../data/maps';
+import { MAP_TILE_PROVIDERS } from '../utils/mapPins';
 
 interface ExplorerViewProps {
   explorer: ExplorerProgress;
@@ -51,10 +52,12 @@ export const ExplorerView: React.FC<ExplorerViewProps> = ({ explorer, onPlayCoun
       worldCopyJump: true,
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
+    L.tileLayer(MAP_TILE_PROVIDERS.dark.url, {
+      attribution: MAP_TILE_PROVIDERS.dark.attribution,
       maxZoom: 12,
-      className: 'osm-dark-tiles',
+    }).addTo(map);
+    L.tileLayer(MAP_TILE_PROVIDERS.dark.overlayUrl, {
+      maxZoom: 12,
     }).addTo(map);
 
     COUNTRIES.forEach((c) => {

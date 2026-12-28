@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { Check, Copy, Download, MapPin, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { MapDefinition, PanoramaLocation } from '../types/game';
 import { decodeCustomMapCode, encodeCustomMapCode } from '../services/storageService';
+import { createPinIcon, MAP_TILE_PROVIDERS } from '../utils/mapPins';
 
 interface CustomMapCreatorProps {
   onSaveMap: (map: MapDefinition) => void;
@@ -31,9 +32,9 @@ export const CustomMapCreator: React.FC<CustomMapCreatorProps> = ({ onSaveMap, o
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current, { center: [48.5, 10], zoom: 4, worldCopyJump: true });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
+    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
+      attribution: MAP_TILE_PROVIDERS.street.attribution,
+      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
     }).addTo(map);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
@@ -54,24 +55,16 @@ export const CustomMapCreator: React.FC<CustomMapCreatorProps> = ({ onSaveMap, o
     layer.clearLayers();
 
     locations.forEach((loc, idx) => {
-      L.circleMarker([loc.lat, loc.lng], {
-        radius: 8,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#10b981',
-        fillOpacity: 0.95,
+      L.marker([loc.lat, loc.lng], {
+        icon: createPinIcon('#10b981', String(idx + 1)),
       })
         .addTo(layer)
         .bindPopup(`<b>#${idx + 1} ${loc.title}</b>`);
     });
 
     if (pendingLatLng) {
-      L.circleMarker([pendingLatLng.lat, pendingLatLng.lng], {
-        radius: 9,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: '#f59e0b',
-        fillOpacity: 0.9,
+      L.marker([pendingLatLng.lat, pendingLatLng.lng], {
+        icon: createPinIcon('#f59e0b', '+'),
       }).addTo(layer);
     }
   }, [locations, pendingLatLng]);

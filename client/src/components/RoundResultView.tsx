@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2, Clock, ExternalLink, MapPin, XCircle } from '
 import { RoundGuessRecord } from '../types/game';
 import { formatDistance } from '../services/geoService';
 import { findCountryByCode } from '../data/countryGeo';
+import { createPinIcon, createTargetFlagIcon, MAP_TILE_PROVIDERS } from '../utils/mapPins';
 
 interface RoundResultViewProps {
   record: RoundGuessRecord;
@@ -14,28 +15,6 @@ interface RoundResultViewProps {
   streakEnded: boolean;
   onNext: () => void;
 }
-
-const targetIcon = L.divIcon({
-  className: 'tg-target-pin',
-  html: `<div style="
-    width: 22px; height: 22px; border-radius: 50%;
-    background: #f59e0b; border: 3px solid #ffffff;
-    box-shadow: 0 0 0 5px rgba(245,158,11,0.35), 0 4px 12px rgba(0,0,0,0.6);
-  "></div>`,
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
-});
-
-const guessIcon = L.divIcon({
-  className: 'tg-guess-pin',
-  html: `<div style="
-    width: 18px; height: 18px; border-radius: 50%;
-    background: #10b981; border: 3px solid #ffffff;
-    box-shadow: 0 0 0 4px rgba(16,185,129,0.35), 0 4px 12px rgba(0,0,0,0.6);
-  "></div>`,
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
-});
 
 export const RoundResultView: React.FC<RoundResultViewProps> = ({
   record,
@@ -67,19 +46,21 @@ export const RoundResultView: React.FC<RoundResultViewProps> = ({
       worldCopyJump: true,
     });
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors',
-      maxZoom: 19,
+    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
+      attribution: MAP_TILE_PROVIDERS.street.attribution,
+      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
     }).addTo(map);
 
     const tLatLng: [number, number] = [record.target.lat, record.target.lng];
-    L.marker(tLatLng, { icon: targetIcon })
+    L.marker(tLatLng, { icon: createTargetFlagIcon() })
       .addTo(map)
       .bindPopup(`<b>Ziel:</b> ${record.target.title}`);
 
     if (record.guess) {
       const gLatLng: [number, number] = [record.guess.lat, record.guess.lng];
-      L.marker(gLatLng, { icon: guessIcon }).addTo(map).bindPopup('<b>Dein Tipp</b>');
+      L.marker(gLatLng, { icon: createPinIcon('#10b981', 'DU') })
+        .addTo(map)
+        .bindPopup('<b>Dein Tipp</b>');
 
       L.polyline([gLatLng, tLatLng], {
         color: '#10b981',
