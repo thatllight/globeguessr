@@ -623,7 +623,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   // 3. LOBBY WAITING ROOM
   if (room) {
     const inviteUrl = `${window.location.origin}${window.location.pathname}?join=${room.code}`;
-    const selectableMaps = [selectedMap, ...WORLD_MAPS, ...CITY_MAPS.slice(0, 12), ...COUNTRY_MAPS.slice(0, 10)].filter(
+    const selectableMaps = [selectedMap, ...WORLD_MAPS, ...CITY_MAPS, ...COUNTRY_MAPS].filter(
       (m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx
     );
 

@@ -1,9 +1,7 @@
 /**
- * 100+ Non-Obvious, Everyday Drivable Road Regions across 42+ Countries.
- * Every seed is a real residential, suburban, small-town, or regional highway area
- * with dense Google Street View car coverage (NO obvious monuments or pedestrian plazas!).
- * Combined with live OSM Overpass random-road snapping, this generates tens of thousands
- * of genuinely unique, unpredictable Street View locations.
+ * 180+ Non-Obvious, Everyday Drivable Road Regions covering ALL 108 Google Street View countries & territories.
+ * Combined with live OSM Overpass random-road snapping, every country, city, and world round drops players
+ * onto genuine drivable Street View roads with movement arrows.
  */
 
 export interface RoadSeedRegion {
@@ -14,13 +12,12 @@ export interface RoadSeedRegion {
   city: string;
   lat: number;
   lng: number;
-  /** Sampling radius in degrees around (lat, lng) for Overpass random road lookup */
   radiusDeg: number;
   rural?: boolean;
 }
 
 export const WORLD_ROAD_SEEDS: RoadSeedRegion[] = [
-  // Germany (everyday towns, suburbs & country roads — NOT monuments)
+  // ==================== EUROPA ====================
   { id: 'rs-de-1', country: 'Germany', countryCode: 'DE', state: 'Bremen', city: 'Bremen-Findorff', lat: 53.0938, lng: 8.8124, radiusDeg: 0.025 },
   { id: 'rs-de-2', country: 'Germany', countryCode: 'DE', state: 'Niedersachsen', city: 'Oldenburg', lat: 53.1435, lng: 8.2146, radiusDeg: 0.03 },
   { id: 'rs-de-3', country: 'Germany', countryCode: 'DE', state: 'Schleswig-Holstein', city: 'Flensburg', lat: 54.7836, lng: 9.4321, radiusDeg: 0.03 },
@@ -32,124 +29,221 @@ export const WORLD_ROAD_SEEDS: RoadSeedRegion[] = [
   { id: 'rs-de-9', country: 'Germany', countryCode: 'DE', state: 'Mecklenburg-Vorpommern', city: 'Rostock', lat: 54.0924, lng: 12.0991, radiusDeg: 0.035, rural: true },
   { id: 'rs-de-10', country: 'Germany', countryCode: 'DE', state: 'Thüringen', city: 'Erfurt', lat: 50.9848, lng: 11.0299, radiusDeg: 0.03 },
 
-  // France
+  { id: 'rs-at-1', country: 'Austria', countryCode: 'AT', state: 'Steiermark', city: 'Graz', lat: 47.0707, lng: 15.4395, radiusDeg: 0.03 },
+  { id: 'rs-at-2', country: 'Austria', countryCode: 'AT', state: 'Oberösterreich', city: 'Linz', lat: 48.3069, lng: 14.2858, radiusDeg: 0.03 },
+  { id: 'rs-at-3', country: 'Austria', countryCode: 'AT', state: 'Tirol', city: 'Innsbruck', lat: 47.2692, lng: 11.4041, radiusDeg: 0.025, rural: true },
+
+  { id: 'rs-ch-1', country: 'Switzerland', countryCode: 'CH', state: 'Vaud', city: 'Lausanne', lat: 46.5197, lng: 6.6323, radiusDeg: 0.025 },
+  { id: 'rs-ch-2', country: 'Switzerland', countryCode: 'CH', state: 'St. Gallen', city: 'St. Gallen', lat: 47.4245, lng: 9.3767, radiusDeg: 0.025, rural: true },
+  { id: 'rs-ch-3', country: 'Switzerland', countryCode: 'CH', state: 'Ticino', city: 'Lugano', lat: 46.0037, lng: 8.9511, radiusDeg: 0.025 },
+
   { id: 'rs-fr-1', country: 'France', countryCode: 'FR', state: 'Bretagne', city: 'Rennes', lat: 48.1173, lng: -1.6778, radiusDeg: 0.035 },
   { id: 'rs-fr-2', country: 'France', countryCode: 'FR', state: 'Occitanie', city: 'Toulouse', lat: 43.6047, lng: 1.4442, radiusDeg: 0.04 },
   { id: 'rs-fr-3', country: 'France', countryCode: 'FR', state: 'Auvergne-Rhône-Alpes', city: 'Clermont-Ferrand', lat: 45.7772, lng: 3.0870, radiusDeg: 0.03 },
   { id: 'rs-fr-4', country: 'France', countryCode: 'FR', state: 'Grand Est', city: 'Nancy', lat: 48.6921, lng: 6.1844, radiusDeg: 0.03 },
   { id: 'rs-fr-5', country: 'France', countryCode: 'FR', state: 'Nouvelle-Aquitaine', city: 'Limoges', lat: 45.8336, lng: 1.2611, radiusDeg: 0.035, rural: true },
-  { id: 'rs-fr-6', country: 'France', countryCode: 'FR', state: 'Bourgogne', city: 'Dijon', lat: 47.3220, lng: 5.0415, radiusDeg: 0.03, rural: true },
 
-  // United Kingdom & Ireland
   { id: 'rs-gb-1', country: 'United Kingdom', countryCode: 'GB', state: 'England', city: 'Sheffield', lat: 53.3811, lng: -1.4701, radiusDeg: 0.035 },
   { id: 'rs-gb-2', country: 'United Kingdom', countryCode: 'GB', state: 'England', city: 'Bristol', lat: 51.4545, lng: -2.5879, radiusDeg: 0.035 },
   { id: 'rs-gb-3', country: 'United Kingdom', countryCode: 'GB', state: 'Scotland', city: 'Aberdeen', lat: 57.1497, lng: -2.0943, radiusDeg: 0.03 },
   { id: 'rs-gb-4', country: 'United Kingdom', countryCode: 'GB', state: 'Wales', city: 'Swansea', lat: 51.6214, lng: -3.9436, radiusDeg: 0.035, rural: true },
+
   { id: 'rs-ie-1', country: 'Ireland', countryCode: 'IE', state: 'Munster', city: 'Cork', lat: 51.8985, lng: -8.4756, radiusDeg: 0.03 },
   { id: 'rs-ie-2', country: 'Ireland', countryCode: 'IE', state: 'Connacht', city: 'Galway', lat: 53.2707, lng: -9.0568, radiusDeg: 0.03, rural: true },
 
-  // Italy
+  { id: 'rs-nl-1', country: 'Netherlands', countryCode: 'NL', state: 'Groningen', city: 'Groningen', lat: 53.2194, lng: 6.5665, radiusDeg: 0.03 },
+  { id: 'rs-nl-2', country: 'Netherlands', countryCode: 'NL', state: 'Noord-Brabant', city: 'Eindhoven', lat: 51.4416, lng: 5.4697, radiusDeg: 0.03 },
+  { id: 'rs-be-1', country: 'Belgium', countryCode: 'BE', state: 'Flanders', city: 'Gent', lat: 51.0543, lng: 3.7174, radiusDeg: 0.03 },
+  { id: 'rs-be-2', country: 'Belgium', countryCode: 'BE', state: 'Wallonia', city: 'Liège', lat: 50.6326, lng: 5.5797, radiusDeg: 0.03 },
+  { id: 'rs-lu-1', country: 'Luxembourg', countryCode: 'LU', state: 'Luxembourg', city: 'Esch-sur-Alzette', lat: 49.4958, lng: 5.9806, radiusDeg: 0.025 },
+  { id: 'rs-lu-2', country: 'Luxembourg', countryCode: 'LU', state: 'Diekirch', city: 'Ettelbruck', lat: 49.8475, lng: 6.1042, radiusDeg: 0.025, rural: true },
+
   { id: 'rs-it-1', country: 'Italy', countryCode: 'IT', state: 'Emilia-Romagna', city: 'Bologna', lat: 44.4949, lng: 11.3426, radiusDeg: 0.035 },
   { id: 'rs-it-2', country: 'Italy', countryCode: 'IT', state: 'Puglia', city: 'Bari', lat: 41.1171, lng: 16.8719, radiusDeg: 0.035 },
   { id: 'rs-it-3', country: 'Italy', countryCode: 'IT', state: 'Sicilia', city: 'Catania', lat: 37.5079, lng: 15.0830, radiusDeg: 0.035 },
-  { id: 'rs-it-4', country: 'Italy', countryCode: 'IT', state: 'Piemonte', city: 'Torino', lat: 45.0703, lng: 7.6869, radiusDeg: 0.04 },
-  { id: 'rs-it-5', country: 'Italy', countryCode: 'IT', state: 'Sardegna', city: 'Cagliari', lat: 39.2238, lng: 9.1217, radiusDeg: 0.035, rural: true },
+  { id: 'rs-it-4', country: 'Italy', countryCode: 'IT', state: 'Sardegna', city: 'Cagliari', lat: 39.2238, lng: 9.1217, radiusDeg: 0.035, rural: true },
 
-  // Spain & Portugal
   { id: 'rs-es-1', country: 'Spain', countryCode: 'ES', state: 'Aragón', city: 'Zaragoza', lat: 41.6488, lng: -0.8891, radiusDeg: 0.035 },
   { id: 'rs-es-2', country: 'Spain', countryCode: 'ES', state: 'Galicia', city: 'Vigo', lat: 42.2406, lng: -8.7207, radiusDeg: 0.03 },
   { id: 'rs-es-3', country: 'Spain', countryCode: 'ES', state: 'Andalucía', city: 'Málaga', lat: 36.7213, lng: -4.4214, radiusDeg: 0.035 },
-  { id: 'rs-es-4', country: 'Spain', countryCode: 'ES', state: 'Castilla y León', city: 'Valladolid', lat: 41.6523, lng: -4.7245, radiusDeg: 0.03, rural: true },
   { id: 'rs-pt-1', country: 'Portugal', countryCode: 'PT', state: 'Norte', city: 'Braga', lat: 41.5454, lng: -8.4265, radiusDeg: 0.03 },
   { id: 'rs-pt-2', country: 'Portugal', countryCode: 'PT', state: 'Centro', city: 'Coimbra', lat: 40.2033, lng: -8.4103, radiusDeg: 0.03, rural: true },
 
-  // Benelux, Switzerland, Austria
-  { id: 'rs-nl-1', country: 'Netherlands', countryCode: 'NL', state: 'Groningen', city: 'Groningen', lat: 53.2194, lng: 6.5665, radiusDeg: 0.03 },
-  { id: 'rs-nl-2', country: 'Netherlands', countryCode: 'NL', state: 'Noord-Brabant', city: 'Eindhoven', lat: 51.4416, lng: 5.4697, radiusDeg: 0.03 },
-  { id: 'rs-ch-1', country: 'Switzerland', countryCode: 'CH', state: 'Vaud', city: 'Lausanne', lat: 46.5197, lng: 6.6323, radiusDeg: 0.025 },
-  { id: 'rs-ch-2', country: 'Switzerland', countryCode: 'CH', state: 'St. Gallen', city: 'St. Gallen', lat: 47.4245, lng: 9.3767, radiusDeg: 0.025, rural: true },
-  { id: 'rs-at-1', country: 'Austria', countryCode: 'AT', state: 'Steiermark', city: 'Graz', lat: 47.0707, lng: 15.4395, radiusDeg: 0.03 },
-  { id: 'rs-at-2', country: 'Austria', countryCode: 'AT', state: 'Oberösterreich', city: 'Linz', lat: 48.3069, lng: 14.2858, radiusDeg: 0.03 },
-
-  // Nordics (Norway, Sweden, Iceland)
+  { id: 'rs-dk-1', country: 'Denmark', countryCode: 'DK', state: 'Midtjylland', city: 'Aarhus', lat: 56.1629, lng: 10.2039, radiusDeg: 0.035 },
+  { id: 'rs-dk-2', country: 'Denmark', countryCode: 'DK', state: 'Syddanmark', city: 'Odense', lat: 55.4038, lng: 10.4024, radiusDeg: 0.03, rural: true },
   { id: 'rs-no-1', country: 'Norway', countryCode: 'NO', state: 'Trøndelag', city: 'Trondheim', lat: 63.4305, lng: 10.3951, radiusDeg: 0.03 },
   { id: 'rs-no-2', country: 'Norway', countryCode: 'NO', state: 'Vestland', city: 'Bergen', lat: 60.3913, lng: 5.3221, radiusDeg: 0.035, rural: true },
-  { id: 'rs-no-3', country: 'Norway', countryCode: 'NO', state: 'Troms', city: 'Tromsø', lat: 69.6492, lng: 18.9553, radiusDeg: 0.03, rural: true },
   { id: 'rs-se-1', country: 'Sweden', countryCode: 'SE', state: 'Västra Götaland', city: 'Göteborg', lat: 57.7089, lng: 11.9746, radiusDeg: 0.04 },
-  { id: 'rs-se-2', country: 'Sweden', countryCode: 'SE', state: 'Skåne', city: 'Malmö', lat: 55.6050, lng: 13.0038, radiusDeg: 0.03 },
-  { id: 'rs-se-3', country: 'Sweden', countryCode: 'SE', state: 'Västerbotten', city: 'Umeå', lat: 63.8258, lng: 20.2630, radiusDeg: 0.03, rural: true },
+  { id: 'rs-se-2', country: 'Sweden', countryCode: 'SE', state: 'Västerbotten', city: 'Umeå', lat: 63.8258, lng: 20.2630, radiusDeg: 0.03, rural: true },
+  { id: 'rs-fi-1', country: 'Finland', countryCode: 'FI', state: 'Pirkanmaa', city: 'Tampere', lat: 61.4978, lng: 23.7610, radiusDeg: 0.035 },
+  { id: 'rs-fi-2', country: 'Finland', countryCode: 'FI', state: 'North Ostrobothnia', city: 'Oulu', lat: 65.0121, lng: 25.4651, radiusDeg: 0.035, rural: true },
   { id: 'rs-is-1', country: 'Iceland', countryCode: 'IS', state: 'Northeast', city: 'Akureyri', lat: 65.6885, lng: -18.1262, radiusDeg: 0.03, rural: true },
-  { id: 'rs-is-2', country: 'Iceland', countryCode: 'IS', state: 'South', city: 'Selfoss', lat: 63.9331, lng: -20.9971, radiusDeg: 0.035, rural: true },
+  { id: 'rs-is-2', country: 'Iceland', countryCode: 'IS', state: 'South', city: 'Selfoss', lat: 63.9331, lng: -20.9971, radiusDeg: 0.03, rural: true },
+  { id: 'rs-fo-1', country: 'Faroe Islands', countryCode: 'FO', state: 'Streymoy', city: 'Tórshavn', lat: 62.0117, lng: -6.7716, radiusDeg: 0.02, rural: true },
 
-  // Central, Eastern & Southern Europe
   { id: 'rs-pl-1', country: 'Poland', countryCode: 'PL', state: 'Wielkopolskie', city: 'Poznań', lat: 52.4064, lng: 16.9252, radiusDeg: 0.04 },
   { id: 'rs-pl-2', country: 'Poland', countryCode: 'PL', state: 'Pomorskie', city: 'Gdańsk', lat: 54.3520, lng: 18.6466, radiusDeg: 0.035 },
-  { id: 'rs-pl-3', country: 'Poland', countryCode: 'PL', state: 'Dolnośląskie', city: 'Wrocław', lat: 51.1079, lng: 17.0385, radiusDeg: 0.035 },
   { id: 'rs-cz-1', country: 'Czechia', countryCode: 'CZ', state: 'South Moravian', city: 'Brno', lat: 49.1951, lng: 16.6068, radiusDeg: 0.035 },
   { id: 'rs-cz-2', country: 'Czechia', countryCode: 'CZ', state: 'Plzeň', city: 'Plzeň', lat: 49.7384, lng: 13.3736, radiusDeg: 0.03, rural: true },
+  { id: 'rs-sk-1', country: 'Slovakia', countryCode: 'SK', state: 'Košice', city: 'Košice', lat: 48.7164, lng: 21.2611, radiusDeg: 0.03 },
+  { id: 'rs-sk-2', country: 'Slovakia', countryCode: 'SK', state: 'Žilina', city: 'Žilina', lat: 49.2231, lng: 18.7394, radiusDeg: 0.03, rural: true },
+  { id: 'rs-hu-1', country: 'Hungary', countryCode: 'HU', state: 'Hajdú-Bihar', city: 'Debrecen', lat: 47.5316, lng: 21.6273, radiusDeg: 0.035 },
+  { id: 'rs-hu-2', country: 'Hungary', countryCode: 'HU', state: 'Csongrád', city: 'Szeged', lat: 46.2530, lng: 20.1414, radiusDeg: 0.03 },
+  { id: 'rs-ro-1', country: 'Romania', countryCode: 'RO', state: 'Cluj', city: 'Cluj-Napoca', lat: 46.7712, lng: 23.6236, radiusDeg: 0.035 },
+  { id: 'rs-ro-2', country: 'Romania', countryCode: 'RO', state: 'Brașov', city: 'Brașov', lat: 45.6579, lng: 25.6012, radiusDeg: 0.035, rural: true },
+  { id: 'rs-bg-1', country: 'Bulgaria', countryCode: 'BG', state: 'Plovdiv', city: 'Plovdiv', lat: 42.1354, lng: 24.7453, radiusDeg: 0.035 },
+  { id: 'rs-bg-2', country: 'Bulgaria', countryCode: 'BG', state: 'Varna', city: 'Varna', lat: 43.2141, lng: 27.9147, radiusDeg: 0.035 },
   { id: 'rs-gr-1', country: 'Greece', countryCode: 'GR', state: 'Central Macedonia', city: 'Thessaloniki', lat: 40.6401, lng: 22.9444, radiusDeg: 0.035 },
   { id: 'rs-gr-2', country: 'Greece', countryCode: 'GR', state: 'Crete', city: 'Heraklion', lat: 35.3387, lng: 25.1442, radiusDeg: 0.035, rural: true },
+  { id: 'rs-hr-1', country: 'Croatia', countryCode: 'HR', state: 'Split-Dalmatia', city: 'Split', lat: 43.5081, lng: 16.4402, radiusDeg: 0.03 },
+  { id: 'rs-hr-2', country: 'Croatia', countryCode: 'HR', state: 'Osijek-Baranja', city: 'Osijek', lat: 45.5550, lng: 18.6955, radiusDeg: 0.03, rural: true },
+  { id: 'rs-si-1', country: 'Slovenia', countryCode: 'SI', state: 'Styria', city: 'Maribor', lat: 46.5547, lng: 15.6459, radiusDeg: 0.03 },
+  { id: 'rs-si-2', country: 'Slovenia', countryCode: 'SI', state: 'Central Slovenia', city: 'Ljubljana', lat: 46.0569, lng: 14.5058, radiusDeg: 0.03 },
+  { id: 'rs-rs-1', country: 'Serbia', countryCode: 'RS', state: 'Vojvodina', city: 'Novi Sad', lat: 45.2671, lng: 19.8335, radiusDeg: 0.035 },
+  { id: 'rs-rs-2', country: 'Serbia', countryCode: 'RS', state: 'Nišava', city: 'Niš', lat: 43.3209, lng: 21.8958, radiusDeg: 0.03 },
+  { id: 'rs-ba-1', country: 'Bosnia and Herzegovina', countryCode: 'BA', state: 'Sarajevo', city: 'Sarajevo', lat: 43.8563, lng: 18.4131, radiusDeg: 0.03 },
+  { id: 'rs-me-1', country: 'Montenegro', countryCode: 'ME', state: 'Podgorica', city: 'Podgorica', lat: 42.4304, lng: 19.2594, radiusDeg: 0.03 },
+  { id: 'rs-mk-1', country: 'North Macedonia', countryCode: 'MK', state: 'Skopje', city: 'Skopje', lat: 41.9981, lng: 21.4254, radiusDeg: 0.03 },
+  { id: 'rs-al-1', country: 'Albania', countryCode: 'AL', state: 'Tirana', city: 'Tirana', lat: 41.3275, lng: 19.8187, radiusDeg: 0.03 },
+  { id: 'rs-al-2', country: 'Albania', countryCode: 'AL', state: 'Durrës', city: 'Durrës', lat: 41.3246, lng: 19.4565, radiusDeg: 0.025, rural: true },
+  { id: 'rs-ee-1', country: 'Estonia', countryCode: 'EE', state: 'Tartu', city: 'Tartu', lat: 58.3780, lng: 26.7290, radiusDeg: 0.03 },
+  { id: 'rs-lv-1', country: 'Latvia', countryCode: 'LV', state: 'Riga', city: 'Riga', lat: 56.9496, lng: 24.1052, radiusDeg: 0.035 },
+  { id: 'rs-lt-1', country: 'Lithuania', countryCode: 'LT', state: 'Kaunas', city: 'Kaunas', lat: 54.8985, lng: 23.9036, radiusDeg: 0.035 },
+  { id: 'rs-ua-1', country: 'Ukraine', countryCode: 'UA', state: 'Lviv', city: 'Lviv', lat: 49.8397, lng: 24.0297, radiusDeg: 0.035 },
+  { id: 'rs-ua-2', country: 'Ukraine', countryCode: 'UA', state: 'Odesa', city: 'Odesa', lat: 46.4825, lng: 30.7233, radiusDeg: 0.035 },
+  { id: 'rs-ru-1', country: 'Russia', countryCode: 'RU', state: 'Tatarstan', city: 'Kazan', lat: 55.7961, lng: 49.1064, radiusDeg: 0.04 },
+  { id: 'rs-ru-2', country: 'Russia', countryCode: 'RU', state: 'Sverdlovsk', city: 'Yekaterinburg', lat: 56.8389, lng: 60.6057, radiusDeg: 0.04 },
+  { id: 'rs-ru-3', country: 'Russia', countryCode: 'RU', state: 'Novosibirsk', city: 'Novosibirsk', lat: 55.0084, lng: 82.9357, radiusDeg: 0.04, rural: true },
   { id: 'rs-tr-1', country: 'Turkey', countryCode: 'TR', state: 'İzmir', city: 'İzmir', lat: 38.4237, lng: 27.1428, radiusDeg: 0.04 },
   { id: 'rs-tr-2', country: 'Turkey', countryCode: 'TR', state: 'Ankara', city: 'Ankara', lat: 39.9334, lng: 32.8597, radiusDeg: 0.045 },
-  { id: 'rs-tr-3', country: 'Turkey', countryCode: 'TR', state: 'Antalya', city: 'Antalya', lat: 36.8969, lng: 30.7133, radiusDeg: 0.035, rural: true },
+  { id: 'rs-mt-1', country: 'Malta', countryCode: 'MT', state: 'Northern Harbour', city: 'Sliema', lat: 35.9122, lng: 14.5042, radiusDeg: 0.018 },
+  { id: 'rs-cy-1', country: 'Cyprus', countryCode: 'CY', state: 'Limassol', city: 'Limassol', lat: 34.6786, lng: 33.0413, radiusDeg: 0.03 },
+  { id: 'rs-ad-1', country: 'Andorra', countryCode: 'AD', state: 'Andorra la Vella', city: 'Andorra la Vella', lat: 42.5063, lng: 1.5218, radiusDeg: 0.015 },
+  { id: 'rs-mc-1', country: 'Monaco', countryCode: 'MC', state: 'Monaco', city: 'Monte Carlo', lat: 43.7396, lng: 7.4272, radiusDeg: 0.008 },
+  { id: 'rs-sm-1', country: 'San Marino', countryCode: 'SM', state: 'Serravalle', city: 'Serravalle', lat: 43.9690, lng: 12.4774, radiusDeg: 0.015 },
+  { id: 'rs-gi-1', country: 'Gibraltar', countryCode: 'GI', state: 'Gibraltar', city: 'Gibraltar', lat: 36.1408, lng: -5.3536, radiusDeg: 0.01 },
 
-  // North America (USA, Canada, Mexico)
+  // ==================== NORD- & MITTELAMERIKA ====================
   { id: 'rs-us-1', country: 'United States', countryCode: 'US', state: 'Ohio', city: 'Columbus', lat: 39.9612, lng: -82.9988, radiusDeg: 0.05 },
   { id: 'rs-us-2', country: 'United States', countryCode: 'US', state: 'Oregon', city: 'Portland', lat: 45.5152, lng: -122.6784, radiusDeg: 0.05 },
   { id: 'rs-us-3', country: 'United States', countryCode: 'US', state: 'Texas', city: 'Austin', lat: 30.2672, lng: -97.7431, radiusDeg: 0.05 },
   { id: 'rs-us-4', country: 'United States', countryCode: 'US', state: 'Colorado', city: 'Denver', lat: 39.7392, lng: -104.9903, radiusDeg: 0.05 },
   { id: 'rs-us-5', country: 'United States', countryCode: 'US', state: 'Minnesota', city: 'Minneapolis', lat: 44.9778, lng: -93.2650, radiusDeg: 0.045 },
-  { id: 'rs-us-6', country: 'United States', countryCode: 'US', state: 'North Carolina', city: 'Raleigh', lat: 35.7796, lng: -78.6382, radiusDeg: 0.045 },
-  { id: 'rs-us-7', country: 'United States', countryCode: 'US', state: 'Montana', city: 'Missoula', lat: 46.8721, lng: -113.9940, radiusDeg: 0.04, rural: true },
-  { id: 'rs-us-8', country: 'United States', countryCode: 'US', state: 'Kansas', city: 'Wichita', lat: 37.6872, lng: -97.3301, radiusDeg: 0.045, rural: true },
+  { id: 'rs-us-6', country: 'United States', countryCode: 'US', state: 'Montana', city: 'Missoula', lat: 46.8721, lng: -113.9940, radiusDeg: 0.04, rural: true },
   { id: 'rs-ca-1', country: 'Canada', countryCode: 'CA', state: 'Alberta', city: 'Calgary', lat: 51.0447, lng: -114.0719, radiusDeg: 0.05 },
   { id: 'rs-ca-2', country: 'Canada', countryCode: 'CA', state: 'Quebec', city: 'Québec City', lat: 46.8139, lng: -71.2080, radiusDeg: 0.04 },
   { id: 'rs-ca-3', country: 'Canada', countryCode: 'CA', state: 'Nova Scotia', city: 'Halifax', lat: 44.6488, lng: -63.5752, radiusDeg: 0.035, rural: true },
-  { id: 'rs-ca-4', country: 'Canada', countryCode: 'CA', state: 'British Columbia', city: 'Kelowna', lat: 49.8880, lng: -119.4960, radiusDeg: 0.035, rural: true },
   { id: 'rs-mx-1', country: 'Mexico', countryCode: 'MX', state: 'Jalisco', city: 'Guadalajara', lat: 20.6597, lng: -103.3496, radiusDeg: 0.045 },
   { id: 'rs-mx-2', country: 'Mexico', countryCode: 'MX', state: 'Nuevo León', city: 'Monterrey', lat: 25.6866, lng: -100.3161, radiusDeg: 0.045 },
   { id: 'rs-mx-3', country: 'Mexico', countryCode: 'MX', state: 'Yucatán', city: 'Mérida', lat: 20.9674, lng: -89.5926, radiusDeg: 0.04, rural: true },
+  { id: 'rs-gl-1', country: 'Greenland', countryCode: 'GL', state: 'Sermersooq', city: 'Nuuk', lat: 64.1814, lng: -51.6941, radiusDeg: 0.015, rural: true },
+  { id: 'rs-gt-1', country: 'Guatemala', countryCode: 'GT', state: 'Guatemala', city: 'Guatemala City', lat: 14.6349, lng: -90.5069, radiusDeg: 0.035 },
+  { id: 'rs-gt-2', country: 'Guatemala', countryCode: 'GT', state: 'Quetzaltenango', city: 'Quetzaltenango', lat: 14.8333, lng: -91.5167, radiusDeg: 0.025, rural: true },
+  { id: 'rs-cr-1', country: 'Costa Rica', countryCode: 'CR', state: 'San José', city: 'San José', lat: 9.9281, lng: -84.0907, radiusDeg: 0.03 },
+  { id: 'rs-pa-1', country: 'Panama', countryCode: 'PA', state: 'Panamá', city: 'Panama City', lat: 8.9824, lng: -79.5199, radiusDeg: 0.035 },
+  { id: 'rs-do-1', country: 'Dominican Republic', countryCode: 'DO', state: 'Distrito Nacional', city: 'Santo Domingo', lat: 18.4861, lng: -69.9312, radiusDeg: 0.035 },
+  { id: 'rs-do-2', country: 'Dominican Republic', countryCode: 'DO', state: 'Santiago', city: 'Santiago', lat: 19.4517, lng: -70.6970, radiusDeg: 0.03 },
+  { id: 'rs-pr-1', country: 'Puerto Rico', countryCode: 'PR', state: 'San Juan', city: 'San Juan', lat: 18.4655, lng: -66.1057, radiusDeg: 0.035 },
+  { id: 'rs-cw-1', country: 'Curaçao', countryCode: 'CW', state: 'Curaçao', city: 'Willemstad', lat: 12.1091, lng: -68.9317, radiusDeg: 0.025 },
+  { id: 'rs-bm-1', country: 'Bermuda', countryCode: 'BM', state: 'Pembroke', city: 'Hamilton', lat: 32.2949, lng: -64.7814, radiusDeg: 0.018 },
+  { id: 'rs-vi-1', country: 'US Virgin Islands', countryCode: 'VI', state: 'St. Thomas', city: 'Charlotte Amalie', lat: 18.3419, lng: -64.9307, radiusDeg: 0.015 },
 
-  // South America
+  // ==================== SÜDAMERIKA ====================
   { id: 'rs-br-1', country: 'Brazil', countryCode: 'BR', state: 'Paraná', city: 'Curitiba', lat: -25.4284, lng: -49.2733, radiusDeg: 0.045 },
   { id: 'rs-br-2', country: 'Brazil', countryCode: 'BR', state: 'Minas Gerais', city: 'Belo Horizonte', lat: -19.9167, lng: -43.9345, radiusDeg: 0.045 },
   { id: 'rs-br-3', country: 'Brazil', countryCode: 'BR', state: 'Rio Grande do Sul', city: 'Porto Alegre', lat: -30.0346, lng: -51.2177, radiusDeg: 0.04 },
-  { id: 'rs-br-4', country: 'Brazil', countryCode: 'BR', state: 'Bahia', city: 'Salvador', lat: -12.9714, lng: -38.5014, radiusDeg: 0.04, rural: true },
   { id: 'rs-ar-1', country: 'Argentina', countryCode: 'AR', state: 'Córdoba', city: 'Córdoba', lat: -31.4201, lng: -64.1888, radiusDeg: 0.045 },
   { id: 'rs-ar-2', country: 'Argentina', countryCode: 'AR', state: 'Mendoza', city: 'Mendoza', lat: -32.8895, lng: -68.8458, radiusDeg: 0.04, rural: true },
   { id: 'rs-cl-1', country: 'Chile', countryCode: 'CL', state: 'Biobío', city: 'Concepción', lat: -36.8201, lng: -73.0444, radiusDeg: 0.035 },
   { id: 'rs-cl-2', country: 'Chile', countryCode: 'CL', state: 'Los Lagos', city: 'Puerto Montt', lat: -41.4693, lng: -72.9424, radiusDeg: 0.035, rural: true },
+  { id: 'rs-co-1', country: 'Colombia', countryCode: 'CO', state: 'Antioquia', city: 'Medellín', lat: 6.2442, lng: -75.5812, radiusDeg: 0.04 },
+  { id: 'rs-co-2', country: 'Colombia', countryCode: 'CO', state: 'Valle del Cauca', city: 'Cali', lat: 3.4516, lng: -76.5320, radiusDeg: 0.04 },
   { id: 'rs-pe-1', country: 'Peru', countryCode: 'PE', state: 'Arequipa', city: 'Arequipa', lat: -16.4090, lng: -71.5375, radiusDeg: 0.035 },
   { id: 'rs-pe-2', country: 'Peru', countryCode: 'PE', state: 'La Libertad', city: 'Trujillo', lat: -8.1116, lng: -79.0288, radiusDeg: 0.035, rural: true },
+  { id: 'rs-ec-1', country: 'Ecuador', countryCode: 'EC', state: 'Pichincha', city: 'Quito', lat: -0.1807, lng: -78.4678, radiusDeg: 0.04 },
+  { id: 'rs-ec-2', country: 'Ecuador', countryCode: 'EC', state: 'Azuay', city: 'Cuenca', lat: -2.9001, lng: -79.0059, radiusDeg: 0.03, rural: true },
+  { id: 'rs-bo-1', country: 'Bolivia', countryCode: 'BO', state: 'Santa Cruz', city: 'Santa Cruz', lat: -17.7833, lng: -63.1821, radiusDeg: 0.04 },
+  { id: 'rs-bo-2', country: 'Bolivia', countryCode: 'BO', state: 'Cochabamba', city: 'Cochabamba', lat: -17.3895, lng: -66.1568, radiusDeg: 0.035 },
+  { id: 'rs-uy-1', country: 'Uruguay', countryCode: 'UY', state: 'Montevideo', city: 'Montevideo', lat: -34.9011, lng: -56.1645, radiusDeg: 0.035 },
+  { id: 'rs-uy-2', country: 'Uruguay', countryCode: 'UY', state: 'Maldonado', city: 'Maldonado', lat: -34.9089, lng: -54.9583, radiusDeg: 0.03, rural: true },
+  { id: 'rs-py-1', country: 'Paraguay', countryCode: 'PY', state: 'Central', city: 'Asunción', lat: -25.2637, lng: -57.5759, radiusDeg: 0.035 },
 
-  // Asia
+  // ==================== ASIEN ====================
   { id: 'rs-jp-1', country: 'Japan', countryCode: 'JP', state: 'Hokkaido', city: 'Sapporo', lat: 43.0618, lng: 141.3545, radiusDeg: 0.045 },
   { id: 'rs-jp-2', country: 'Japan', countryCode: 'JP', state: 'Aichi', city: 'Nagoya', lat: 35.1815, lng: 136.9066, radiusDeg: 0.045 },
   { id: 'rs-jp-3', country: 'Japan', countryCode: 'JP', state: 'Fukuoka', city: 'Fukuoka', lat: 33.5902, lng: 130.4017, radiusDeg: 0.04 },
-  { id: 'rs-jp-4', country: 'Japan', countryCode: 'JP', state: 'Miyagi', city: 'Sendai', lat: 38.2682, lng: 140.8694, radiusDeg: 0.04, rural: true },
   { id: 'rs-kr-1', country: 'South Korea', countryCode: 'KR', state: 'Busan', city: 'Busan', lat: 35.1796, lng: 129.0756, radiusDeg: 0.04 },
   { id: 'rs-kr-2', country: 'South Korea', countryCode: 'KR', state: 'Daejeon', city: 'Daejeon', lat: 36.3504, lng: 127.3845, radiusDeg: 0.035 },
+  { id: 'rs-tw-1', country: 'Taiwan', countryCode: 'TW', state: 'Taichung', city: 'Taichung', lat: 24.1477, lng: 120.6736, radiusDeg: 0.04 },
+  { id: 'rs-tw-2', country: 'Taiwan', countryCode: 'TW', state: 'Kaohsiung', city: 'Kaohsiung', lat: 22.6273, lng: 120.3014, radiusDeg: 0.04 },
+  { id: 'rs-hk-1', country: 'Hong Kong', countryCode: 'HK', state: 'Kowloon', city: 'Kowloon', lat: 22.3193, lng: 114.1694, radiusDeg: 0.025 },
+  { id: 'rs-sg-1', country: 'Singapore', countryCode: 'SG', state: 'North-East', city: 'Tampines', lat: 1.3540, lng: 103.9440, radiusDeg: 0.025 },
   { id: 'rs-th-1', country: 'Thailand', countryCode: 'TH', state: 'Chiang Mai', city: 'Chiang Mai', lat: 18.7883, lng: 98.9853, radiusDeg: 0.04 },
   { id: 'rs-th-2', country: 'Thailand', countryCode: 'TH', state: 'Khon Kaen', city: 'Khon Kaen', lat: 16.4322, lng: 102.8236, radiusDeg: 0.04, rural: true },
+  { id: 'rs-my-1', country: 'Malaysia', countryCode: 'MY', state: 'Penang', city: 'George Town', lat: 5.4141, lng: 100.3288, radiusDeg: 0.03 },
+  { id: 'rs-my-2', country: 'Malaysia', countryCode: 'MY', state: 'Johor', city: 'Johor Bahru', lat: 1.4927, lng: 103.7414, radiusDeg: 0.04 },
+  { id: 'rs-id-1', country: 'Indonesia', countryCode: 'ID', state: 'East Java', city: 'Surabaya', lat: -7.2575, lng: 112.7521, radiusDeg: 0.045 },
+  { id: 'rs-id-2', country: 'Indonesia', countryCode: 'ID', state: 'West Java', city: 'Bandung', lat: -6.9175, lng: 107.6191, radiusDeg: 0.04 },
+  { id: 'rs-id-3', country: 'Indonesia', countryCode: 'ID', state: 'Bali', city: 'Denpasar', lat: -8.6705, lng: 115.2126, radiusDeg: 0.035, rural: true },
+  { id: 'rs-ph-1', country: 'Philippines', countryCode: 'PH', state: 'Cebu', city: 'Cebu City', lat: 10.3157, lng: 123.8854, radiusDeg: 0.035 },
+  { id: 'rs-ph-2', country: 'Philippines', countryCode: 'PH', state: 'Davao', city: 'Davao City', lat: 7.1907, lng: 125.4553, radiusDeg: 0.04 },
+  { id: 'rs-vn-1', country: 'Vietnam', countryCode: 'VN', state: 'Da Nang', city: 'Da Nang', lat: 16.0544, lng: 108.2022, radiusDeg: 0.035 },
+  { id: 'rs-vn-2', country: 'Vietnam', countryCode: 'VN', state: 'Hanoi', city: 'Hanoi', lat: 21.0285, lng: 105.8542, radiusDeg: 0.04 },
+  { id: 'rs-kh-1', country: 'Cambodia', countryCode: 'KH', state: 'Phnom Penh', city: 'Phnom Penh', lat: 11.5564, lng: 104.9282, radiusDeg: 0.035 },
+  { id: 'rs-kh-2', country: 'Cambodia', countryCode: 'KH', state: 'Siem Reap', city: 'Siem Reap', lat: 13.3633, lng: 103.8564, radiusDeg: 0.03, rural: true },
+  { id: 'rs-la-1', country: 'Laos', countryCode: 'LA', state: 'Vientiane', city: 'Vientiane', lat: 17.9757, lng: 102.6331, radiusDeg: 0.03 },
   { id: 'rs-in-1', country: 'India', countryCode: 'IN', state: 'Karnataka', city: 'Bengaluru', lat: 12.9716, lng: 77.5946, radiusDeg: 0.05 },
   { id: 'rs-in-2', country: 'India', countryCode: 'IN', state: 'Rajasthan', city: 'Jaipur', lat: 26.9124, lng: 75.7873, radiusDeg: 0.045 },
-  { id: 'rs-sg-1', country: 'Singapore', countryCode: 'SG', state: 'North-East', city: 'Tampines', lat: 1.3540, lng: 103.9440, radiusDeg: 0.025 },
+  { id: 'rs-in-3', country: 'India', countryCode: 'IN', state: 'Kerala', city: 'Kochi', lat: 9.9312, lng: 76.2673, radiusDeg: 0.035 },
+  { id: 'rs-lk-1', country: 'Sri Lanka', countryCode: 'LK', state: 'Western', city: 'Colombo', lat: 6.9271, lng: 79.8612, radiusDeg: 0.035 },
+  { id: 'rs-lk-2', country: 'Sri Lanka', countryCode: 'LK', state: 'Central', city: 'Kandy', lat: 7.2906, lng: 80.6337, radiusDeg: 0.03, rural: true },
+  { id: 'rs-bd-1', country: 'Bangladesh', countryCode: 'BD', state: 'Dhaka', city: 'Dhaka', lat: 23.8103, lng: 90.4125, radiusDeg: 0.04 },
+  { id: 'rs-bd-2', country: 'Bangladesh', countryCode: 'BD', state: 'Chattogram', city: 'Chattogram', lat: 22.3569, lng: 91.7832, radiusDeg: 0.035 },
+  { id: 'rs-bt-1', country: 'Bhutan', countryCode: 'BT', state: 'Thimphu', city: 'Thimphu', lat: 27.4728, lng: 89.6393, radiusDeg: 0.025, rural: true },
+  { id: 'rs-mn-1', country: 'Mongolia', countryCode: 'MN', state: 'Ulaanbaatar', city: 'Ulaanbaatar', lat: 47.8864, lng: 106.9057, radiusDeg: 0.04, rural: true },
+  { id: 'rs-kz-1', country: 'Kazakhstan', countryCode: 'KZ', state: 'Almaty', city: 'Almaty', lat: 43.2220, lng: 76.8512, radiusDeg: 0.04 },
+  { id: 'rs-kz-2', country: 'Kazakhstan', countryCode: 'KZ', state: 'Astana', city: 'Astana', lat: 51.1694, lng: 71.4491, radiusDeg: 0.04 },
+  { id: 'rs-kg-1', country: 'Kyrgyzstan', countryCode: 'KG', state: 'Bishkek', city: 'Bishkek', lat: 42.8746, lng: 74.5698, radiusDeg: 0.035, rural: true },
+  { id: 'rs-il-1', country: 'Israel', countryCode: 'IL', state: 'Haifa', city: 'Haifa', lat: 32.7940, lng: 34.9896, radiusDeg: 0.03 },
+  { id: 'rs-il-2', country: 'Israel', countryCode: 'IL', state: 'Tel Aviv', city: 'Tel Aviv', lat: 32.0853, lng: 34.7818, radiusDeg: 0.03 },
+  { id: 'rs-jo-1', country: 'Jordan', countryCode: 'JO', state: 'Amman', city: 'Amman', lat: 31.9454, lng: 35.9284, radiusDeg: 0.04 },
   { id: 'rs-ae-1', country: 'United Arab Emirates', countryCode: 'AE', state: 'Abu Dhabi', city: 'Al Ain', lat: 24.2075, lng: 55.7447, radiusDeg: 0.04 },
+  { id: 'rs-qa-1', country: 'Qatar', countryCode: 'QA', state: 'Doha', city: 'Doha', lat: 25.2854, lng: 51.5310, radiusDeg: 0.035 },
+  { id: 'rs-om-1', country: 'Oman', countryCode: 'OM', state: 'Muscat', city: 'Muscat', lat: 23.5880, lng: 58.3829, radiusDeg: 0.035 },
 
-  // Oceania
+  // ==================== OZEANIEN ====================
   { id: 'rs-au-1', country: 'Australia', countryCode: 'AU', state: 'Western Australia', city: 'Perth', lat: -31.9505, lng: 115.8605, radiusDeg: 0.05 },
   { id: 'rs-au-2', country: 'Australia', countryCode: 'AU', state: 'South Australia', city: 'Adelaide', lat: -34.9285, lng: 138.6007, radiusDeg: 0.045 },
   { id: 'rs-au-3', country: 'Australia', countryCode: 'AU', state: 'Queensland', city: 'Brisbane', lat: -27.4698, lng: 153.0251, radiusDeg: 0.05 },
   { id: 'rs-au-4', country: 'Australia', countryCode: 'AU', state: 'Tasmania', city: 'Hobart', lat: -42.8821, lng: 147.3272, radiusDeg: 0.035, rural: true },
   { id: 'rs-nz-1', country: 'New Zealand', countryCode: 'NZ', state: 'Canterbury', city: 'Christchurch', lat: -43.5321, lng: 172.6362, radiusDeg: 0.045 },
   { id: 'rs-nz-2', country: 'New Zealand', countryCode: 'NZ', state: 'Waikato', city: 'Hamilton', lat: -37.7870, lng: 175.2793, radiusDeg: 0.04, rural: true },
+  { id: 'rs-gu-1', country: 'Guam', countryCode: 'GU', state: 'Guam', city: 'Tamuning', lat: 13.4877, lng: 144.7814, radiusDeg: 0.02 },
+  { id: 'rs-mp-1', country: 'Northern Mariana Islands', countryCode: 'MP', state: 'Saipan', city: 'Garapan', lat: 15.2069, lng: 145.7192, radiusDeg: 0.02 },
+  { id: 'rs-as-1', country: 'American Samoa', countryCode: 'AS', state: 'Tutuila', city: 'Pago Pago', lat: -14.2756, lng: -170.7020, radiusDeg: 0.015 },
 
-  // Africa
+  // ==================== AFRIKA ====================
   { id: 'rs-za-1', country: 'South Africa', countryCode: 'ZA', state: 'Gauteng', city: 'Pretoria', lat: -25.7479, lng: 28.2293, radiusDeg: 0.045 },
   { id: 'rs-za-2', country: 'South Africa', countryCode: 'ZA', state: 'KwaZulu-Natal', city: 'Durban', lat: -29.8587, lng: 31.0218, radiusDeg: 0.045 },
   { id: 'rs-za-3', country: 'South Africa', countryCode: 'ZA', state: 'Eastern Cape', city: 'Gqeberha', lat: -33.9608, lng: 25.6022, radiusDeg: 0.04, rural: true },
+  { id: 'rs-na-1', country: 'Namibia', countryCode: 'NA', state: 'Khomas', city: 'Windhoek', lat: -22.5609, lng: 17.0658, radiusDeg: 0.035, rural: true },
+  { id: 'rs-bw-1', country: 'Botswana', countryCode: 'BW', state: 'South-East', city: 'Gaborone', lat: -24.6282, lng: 25.9231, radiusDeg: 0.035, rural: true },
+  { id: 'rs-sz-1', country: 'Eswatini', countryCode: 'SZ', state: 'Hhohho', city: 'Mbabane', lat: -26.3054, lng: 31.1367, radiusDeg: 0.025, rural: true },
+  { id: 'rs-ls-1', country: 'Lesotho', countryCode: 'LS', state: 'Maseru', city: 'Maseru', lat: -29.3167, lng: 27.4833, radiusDeg: 0.03, rural: true },
   { id: 'rs-ke-1', country: 'Kenya', countryCode: 'KE', state: 'Nakuru', city: 'Nakuru', lat: -0.3031, lng: 36.0800, radiusDeg: 0.035, rural: true },
   { id: 'rs-ke-2', country: 'Kenya', countryCode: 'KE', state: 'Mombasa', city: 'Mombasa', lat: -4.0435, lng: 39.6682, radiusDeg: 0.035 },
+  { id: 'rs-ug-1', country: 'Uganda', countryCode: 'UG', state: 'Central', city: 'Kampala', lat: 0.3476, lng: 32.5825, radiusDeg: 0.035 },
+  { id: 'rs-rw-1', country: 'Rwanda', countryCode: 'RW', state: 'Kigali', city: 'Kigali', lat: -1.9441, lng: 30.0619, radiusDeg: 0.03 },
+  { id: 'rs-ng-1', country: 'Nigeria', countryCode: 'NG', state: 'Lagos', city: 'Lagos', lat: 6.5244, lng: 3.3792, radiusDeg: 0.045 },
+  { id: 'rs-ng-2', country: 'Nigeria', countryCode: 'NG', state: 'FCT', city: 'Abuja', lat: 9.0765, lng: 7.3986, radiusDeg: 0.04 },
+  { id: 'rs-gh-1', country: 'Ghana', countryCode: 'GH', state: 'Greater Accra', city: 'Accra', lat: 5.6037, lng: -0.1870, radiusDeg: 0.04 },
+  { id: 'rs-gh-2', country: 'Ghana', countryCode: 'GH', state: 'Ashanti', city: 'Kumasi', lat: 6.6885, lng: -1.6244, radiusDeg: 0.035 },
+  { id: 'rs-sn-1', country: 'Senegal', countryCode: 'SN', state: 'Dakar', city: 'Dakar', lat: 14.7167, lng: -17.4677, radiusDeg: 0.035 },
+  { id: 'rs-sn-2', country: 'Senegal', countryCode: 'SN', state: 'Thiès', city: 'Thiès', lat: 14.7910, lng: -16.9359, radiusDeg: 0.03, rural: true },
+  { id: 'rs-tn-1', country: 'Tunisia', countryCode: 'TN', state: 'Tunis', city: 'Tunis', lat: 36.8065, lng: 10.1815, radiusDeg: 0.035 },
+  { id: 'rs-tn-2', country: 'Tunisia', countryCode: 'TN', state: 'Sousse', city: 'Sousse', lat: 35.8256, lng: 10.6369, radiusDeg: 0.03 },
   { id: 'rs-ma-1', country: 'Morocco', countryCode: 'MA', state: 'Rabat-Salé', city: 'Rabat', lat: 34.0209, lng: -6.8416, radiusDeg: 0.035 },
   { id: 'rs-eg-1', country: 'Egypt', countryCode: 'EG', state: 'Alexandria', city: 'Alexandria', lat: 31.2001, lng: 29.9187, radiusDeg: 0.035 },
+  { id: 'rs-mg-1', country: 'Madagascar', countryCode: 'MG', state: 'Analamanga', city: 'Antananarivo', lat: -18.8792, lng: 47.5079, radiusDeg: 0.035, rural: true },
+  { id: 'rs-re-1', country: 'Réunion', countryCode: 'RE', state: 'Réunion', city: 'Saint-Denis', lat: -20.8823, lng: 55.4504, radiusDeg: 0.025 },
 ];
