@@ -16,6 +16,7 @@ interface PanoramaViewerProps {
   resetToken: number;
   onHeadingChange: (heading: number) => void;
   onStepToNeighbor?: (neighbor: PanoramaNeighbor) => void;
+  onMoveStep?: (bearingDeg: number) => void;
 }
 
 function buildStreetViewEmbedUrl(lat: number, lng: number, heading = 0): string {
@@ -37,6 +38,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
   resetToken,
   onHeadingChange,
   onStepToNeighbor,
+  onMoveStep,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [useStreetView, setUseStreetView] = useState<boolean>(
@@ -101,13 +103,21 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
     return () => clearInterval(interval);
   }, [blinkDurationSec, loading, lat, lng, imageUrl]);
 
-  // Keyboard W/A/S/D and Arrow panning (for photo / Three.js 360 modes)
+  // Keyboard W/A/S/D and Arrow panning / Street View Move stepping
   useEffect(() => {
-    if (!canPanZoom || useStreetView) return;
+    if (!canPanZoom) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
       if (!['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+        return;
+      }
+      if (useStreetView) {
+        if (!canMove || !onMoveStep) return;
+        if (key === 'w' || key === 'arrowup') onMoveStep(0);
+        if (key === 'd' || key === 'arrowright') onMoveStep(90);
+        if (key === 's' || key === 'arrowdown') onMoveStep(180);
+        if (key === 'a' || key === 'arrowleft') onMoveStep(270);
         return;
       }
       if (isPano) {
@@ -137,7 +147,7 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canPanZoom, useStreetView, isPano, compassAngle, zoom, onHeadingChange]);
+  }, [canPanZoom, canMove, useStreetView, isPano, compassAngle, zoom, onHeadingChange, onMoveStep]);
 
   // Three.js WebGL 360° Equirectangular renderer (for real Panoramax / Mapillary 360° images)
   useEffect(() => {
@@ -491,6 +501,48 @@ export const PanoramaViewer: React.FC<PanoramaViewerProps> = ({
           </div>
         )}
       </div>
+
+      {/* Move Mode Controls: Street View Directional Step Arrows (N/O/S/W + WASD) */}
+      {useStreetView && canMove && !blinkHidden && onMoveStep && (
+        <div className="move-arrows-bar" aria-label="In Street View bewegen">
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ borderRadius: 999, padding: '6px 11px' }}
+            onClick={() => onMoveStep(0)}
+            title="Nach Norden bewegen (W / ↑)"
+          >
+            ↑ N
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ borderRadius: 999, padding: '6px 11px' }}
+            onClick={() => onMoveStep(270)}
+            title="Nach Westen bewegen (A / ←)"
+          >
+            ← W
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ borderRadius: 999, padding: '6px 11px' }}
+            onClick={() => onMoveStep(180)}
+            title="Nach Süden bewegen (S / ↓)"
+          >
+            ↓ S
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ borderRadius: 999, padding: '6px 11px' }}
+            onClick={() => onMoveStep(90)}
+            title="Nach Osten bewegen (D / →)"
+          >
+            → O
+          </button>
+        </div>
+      )}
 
       {/* Move Mode Neighbor Street Arrows (for Panoramax / Mapillary sequences) */}
       {!useStreetView && canMove && !blinkHidden && neighbors.length > 0 && onStepToNeighbor && (

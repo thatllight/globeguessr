@@ -245,6 +245,24 @@ export const GamePlayView: React.FC<GamePlayViewProps> = ({
     });
   };
 
+  const handleMoveStep = (bearingDeg: number) => {
+    if (!activeLocation || config.ruleset !== 'move') return;
+    const stepMeters = 55;
+    const rad = (bearingDeg * Math.PI) / 180;
+    const dLat = (stepMeters * Math.cos(rad)) / 111320;
+    const dLng =
+      (stepMeters * Math.sin(rad)) /
+      (111320 * Math.max(0.15, Math.cos((activeLocation.lat * Math.PI) / 180)));
+    setActiveLocation({
+      ...activeLocation,
+      id: `${activeLocation.id}-step-${Date.now()}`,
+      lat: activeLocation.lat + dLat,
+      lng: activeLocation.lng + dLng,
+      compassAngle: bearingDeg,
+    });
+    setHeading(bearingDeg);
+  };
+
   if (phase === 'summary') {
     return (
       <GameSummaryView
@@ -284,7 +302,7 @@ export const GamePlayView: React.FC<GamePlayViewProps> = ({
         <div className="blink-veil">
           <div style={{ fontSize: '2.2rem' }}>🌍</div>
           <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>
-            Suche validiertes Straßenpanorama…
+            Suche zufällige Straße…
           </div>
           <div style={{ color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
             {config.map.name} · Runde {roundNumber}
@@ -304,6 +322,7 @@ export const GamePlayView: React.FC<GamePlayViewProps> = ({
           resetToken={resetToken}
           onHeadingChange={setHeading}
           onStepToNeighbor={handleStepToNeighbor}
+          onMoveStep={handleMoveStep}
         />
       )}
 

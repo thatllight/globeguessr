@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Globe2, MapPin, Play, Search, Trash2 } from 'lucide-react';
 import { MapDefinition } from '../types/game';
-import { COUNTRY_MAPS, POPULAR_CITY_PRESETS, WORLD_MAPS } from '../data/maps';
+import { CITY_MAPS, COUNTRY_MAPS, POPULAR_CITY_PRESETS, WORLD_MAPS } from '../data/maps';
 import { CitySearchResult, searchCity } from '../services/geoService';
 import { findCountryByCode } from '../data/countryGeo';
 
@@ -23,6 +23,7 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
 }) => {
   const [category, setCategory] = useState<'world' | 'country' | 'city' | 'custom'>('world');
   const [filterText, setFilterText] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
 
   // City search via Nominatim
   const [cityQuery, setCityQuery] = useState('');
@@ -136,7 +137,7 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
             [
               ['world', 'Welt'],
               ['country', `Länder (${COUNTRY_MAPS.length})`],
-              ['city', 'Städtesuche (OSM)'],
+              ['city', `Städte (${CITY_MAPS.length}+)`],
               ['custom', `Eigene (${customMaps.length})`],
             ] as const
           ).map(([id, label]) => (
@@ -228,11 +229,64 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
         </div>
       )}
 
-      {/* ANY CITY SEARCH (NOMINATIM + GEOJSON POLYGON) */}
+      {/* CITIES: 36 READY-TO-PLAY CITIES + ANY CITY SEARCH (NOMINATIM) */}
       {category === 'city' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gap: 24 }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 14 }}>
+              <h3 style={{ margin: 0 }}>Fertige Stadtkarten ({CITY_MAPS.length} Städte — zufällige Straßen)</h3>
+              <div style={{ maxWidth: 320, width: '100%', position: 'relative' }}>
+                <Search
+                  size={15}
+                  style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}
+                />
+                <input
+                  className="input"
+                  style={{ paddingLeft: 36, paddingTop: 8, paddingBottom: 8 }}
+                  placeholder="Stadt filtern (z. B. Bremen, Tokio, Paris)…"
+                  value={cityFilter}
+                  onChange={(e) => setCityFilter(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid-maps">
+              {CITY_MAPS.filter(
+                (m) =>
+                  m.name.toLowerCase().includes(cityFilter.toLowerCase()) ||
+                  m.subtitle.toLowerCase().includes(cityFilter.toLowerCase())
+              ).map((m) => (
+                <div
+                  key={m.id}
+                  className={`card ${selectedMap.id === m.id ? 'card-selected' : ''}`}
+                  style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span style={{ fontSize: '1.85rem' }}>{m.flag}</span>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: '1.02rem' }}>{m.name}</div>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{m.subtitle}</div>
+                      </div>
+                    </div>
+                    {m.badge && <span className="badge">{m.badge}</span>}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => onSelectAndPlay(m)}>
+                      <Play size={14} fill="currentColor" /> Spielen
+                    </button>
+                    <button type="button" className="btn btn-sm" onClick={() => onSelectOnly(m)}>
+                      Auswählen
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
           <div className="card">
-            <h3 style={{ marginTop: 0, marginBottom: 6 }}>Beliebige Stadt suchen</h3>
+            <h3 style={{ marginTop: 0, marginBottom: 6 }}>Jede beliebige Stadt weltweit suchen (OSM)</h3>
             <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
               Gib eine beliebige Stadt ein (z. B. Bremen, Tokio, New York, Paris). TerraGuess lädt die exakte Stadtgrenze über OpenStreetMap Nominatim und generiert gültige Panoramen innerhalb des Polygons.
             </p>
@@ -351,6 +405,7 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
               {!previewCity && 'Wähle eine Stadt aus den Suchergebnissen, um das GeoJSON-Polygon zu sehen.'}
             </div>
           </div>
+        </div>
         </div>
       )}
 

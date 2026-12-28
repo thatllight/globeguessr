@@ -1,5 +1,6 @@
 import { MapDefinition } from '../types/game';
 import { COUNTRIES } from './countryGeo';
+export { CITY_MAPS } from './cityMaps';
 
 export const WORLD_MAPS: MapDefinition[] = [
   {

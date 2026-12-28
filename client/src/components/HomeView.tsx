@@ -19,7 +19,7 @@ import {
   Ruleset,
   SingleplayerMode,
 } from '../types/game';
-import { WORLD_MAPS } from '../data/maps';
+import { CITY_MAPS, WORLD_MAPS } from '../data/maps';
 
 interface HomeViewProps {
   selectedMap: MapDefinition;
@@ -197,7 +197,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
             {WORLD_MAPS.map((wm) => (
               <button
                 key={wm.id}
@@ -206,6 +206,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 onClick={() => onSelectMap(wm)}
               >
                 {wm.flag} {wm.name}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {CITY_MAPS.slice(0, 6).map((cm) => (
+              <button
+                key={cm.id}
+                type="button"
+                className={`btn btn-sm ${selectedMap.id === cm.id ? 'btn-primary' : ''}`}
+                onClick={() => onSelectMap(cm)}
+              >
+                {cm.flag} {cm.name}
               </button>
             ))}
           </div>

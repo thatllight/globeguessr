@@ -1,8 +1,14 @@
 import { MapDefinition, PanoramaLocation, PanoramaNeighbor } from '../types/game';
 import { CURATED_LOCATIONS } from '../data/curatedLocations';
+import { WORLD_ROAD_SEEDS, RoadSeedRegion } from '../data/worldRoadSeeds';
 import { bearingDegrees, isPointInGeoJSON, reverseGeocode } from './geoService';
 
 const MAPILLARY_TOKEN = import.meta.env.VITE_MAPILLARY_TOKEN || '';
+
+const OVERPASS_MIRRORS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
 
 /**
  * Validates that an image URL actually loads and has non-zero dimensions.
@@ -27,9 +33,98 @@ export function validateImageUrl(url: string, timeoutMs = 4000): Promise<boolean
 }
 
 /**
- * Query Mapillary (if token configured) or free Panoramax API for street-level imagery inside a bbox.
+ * Queries OpenStreetMap Overpass API for a genuinely RANDOM real drivable road
+ * (primary, secondary, tertiary, or residential) inside [south, west, north, east].
+ * Dropping players onto real drivable streets ensures Google Street View loads
+ * car-captured road imagery WITH interactive movement arrows (not static photospheres!).
  */
-async function fetchLivePanoramasInBbox(
+async function fetchRandomDrivableRoad(
+  south: number,
+  west: number,
+  north: number,
+  east: number,
+  geojson?: GeoJSON.GeoJsonObject | null
+): Promise<{ lat: number; lng: number; roadName?: string } | null> {
+  const query = `[out:json][timeout:5];way["highway"~"^(primary|secondary|tertiary|residential)$"](${south.toFixed(
+    5
+  )},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)});out center 40;`;
+
+  for (const endpoint of OVERPASS_MIRRORS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const elements = Array.isArray(data?.elements) ? data.elements : [];
+      const valid = elements.filter(
+        (el: any) =>
+          el?.center?.lat != null &&
+          el?.center?.lon != null &&
+          isPointInGeoJSON(el.center.lat, el.center.lon, geojson)
+      );
+      if (valid.length > 0) {
+        const picked = valid[Math.floor(Math.random() * valid.length)];
+        return {
+          lat: Number(picked.center.lat),
+          lng: Number(picked.center.lon),
+          roadName: picked.tags?.name || '',
+        };
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+/**
+ * Pick a random sub-window inside a larger bounding box so repeated rounds
+ * explore completely different neighborhoods of a city or country.
+ */
+function pickRandomSubBox(
+  bounds: [number, number, number, number],
+  geojson?: GeoJSON.GeoJsonObject | null,
+  maxWindowDeg = 0.035
+): [number, number, number, number] {
+  const [south, west, north, east] = bounds;
+  const latSpan = north - south;
+  const lngSpan = east - west;
+  const winLat = Math.min(maxWindowDeg, Math.max(0.012, latSpan * 0.28));
+  const winLng = Math.min(maxWindowDeg, Math.max(0.012, lngSpan * 0.28));
+
+  for (let i = 0; i < 20; i++) {
+    const cLat = south + (0.12 + Math.random() * 0.76) * latSpan;
+    const cLng = west + (0.12 + Math.random() * 0.76) * lngSpan;
+    if (isPointInGeoJSON(cLat, cLng, geojson)) {
+      return [
+        Math.max(south, cLat - winLat / 2),
+        Math.max(west, cLng - winLng / 2),
+        Math.min(north, cLat + winLat / 2),
+        Math.min(east, cLng + winLng / 2),
+      ];
+    }
+  }
+  const midLat = (south + north) / 2;
+  const midLng = (west + east) / 2;
+  return [
+    Math.max(south, midLat - winLat / 2),
+    Math.max(west, midLng - winLng / 2),
+    Math.min(north, midLat + winLat / 2),
+    Math.min(east, midLng + winLng / 2),
+  ];
+}
+
+/**
+ * Query Mapillary (if token configured) for street-level imagery inside a bbox.
+ */
+async function fetchMapillaryInBbox(
   west: number,
   south: number,
   east: number,
@@ -42,78 +137,36 @@ async function fetchLivePanoramasInBbox(
   imageUrl: string;
   compassAngle: number;
   isPano: boolean;
-  source: 'mapillary' | 'panoramax';
+  source: 'mapillary';
 }>> {
-  // 1. Direct Mapillary if VITE_MAPILLARY_TOKEN is set
-  if (MAPILLARY_TOKEN) {
-    try {
-      const fields = 'id,thumb_2048_url,thumb_1024_url,computed_geometry,compass_angle,is_pano';
-      const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(
-        MAPILLARY_TOKEN
-      )}&fields=${fields}&bbox=${west},${south},${east},${north}&limit=${limit}`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        const items = (data?.data || [])
-          .map((item: any) => {
-            const c = item?.computed_geometry?.coordinates;
-            const img = item?.thumb_2048_url || item?.thumb_1024_url;
-            if (!c || !img) return null;
-            return {
-              id: `mapillary-${item.id}`,
-              lat: c[1],
-              lng: c[0],
-              imageUrl: img,
-              compassAngle: Number(item.compass_angle) || 0,
-              isPano: Boolean(item.is_pano),
-              source: 'mapillary' as const,
-            };
-          })
-          .filter(Boolean);
-        if (items.length) return items;
-      }
-    } catch {
-      // Fall through to Panoramax
-    }
-  }
-
-  // 2. Direct Panoramax (100% free, zero API key required)
+  if (!MAPILLARY_TOKEN) return [];
   try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(
-      `https://api.panoramax.xyz/api/search?bbox=${west},${south},${east},${north}&limit=${limit}`,
-      { signal: controller.signal }
-    );
-    clearTimeout(t);
-    if (res.ok) {
-      const data = await res.json();
-      const features = Array.isArray(data?.features) ? data.features : [];
-      return features
-        .map((f: any) => {
-          const coords = f?.geometry?.coordinates;
-          const hd = f?.assets?.hd?.href || f?.assets?.sd?.href || f?.assets?.thumb?.href;
-          if (!coords || coords.length < 2 || !hd) return null;
-          const fov = f?.properties?.['pers:interior_orientation']?.field_of_view;
-          const isPano = fov === 360 || f?.properties?.['geovisio:image_type'] === 'equirectangular';
-          const heading = f?.properties?.['view:azimuth'] ?? 0;
-          return {
-            id: `panoramax-${f.id}`,
-            lat: coords[1],
-            lng: coords[0],
-            imageUrl: hd,
-            compassAngle: Number(heading) || 0,
-            isPano: Boolean(isPano),
-            source: 'panoramax' as const,
-          };
-        })
-        .filter(Boolean);
-    }
+    const fields = 'id,thumb_2048_url,thumb_1024_url,computed_geometry,compass_angle,is_pano';
+    const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(
+      MAPILLARY_TOKEN
+    )}&fields=${fields}&bbox=${west},${south},${east},${north}&limit=${limit}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data?.data || [])
+      .map((item: any) => {
+        const c = item?.computed_geometry?.coordinates;
+        const img = item?.thumb_2048_url || item?.thumb_1024_url;
+        if (!c || !img) return null;
+        return {
+          id: `mapillary-${item.id}`,
+          lat: c[1],
+          lng: c[0],
+          imageUrl: img,
+          compassAngle: Number(item.compass_angle) || 0,
+          isPano: Boolean(item.is_pano),
+          source: 'mapillary' as const,
+        };
+      })
+      .filter(Boolean);
   } catch {
-    // Fall through to real Google Street View
+    return [];
   }
-
-  return [];
 }
 
 function buildNeighbors(
@@ -134,26 +187,43 @@ function buildNeighbors(
     }));
 }
 
-function samplePointInBounds(
-  bounds: [number, number, number, number],
-  geojson?: GeoJSON.GeoJsonObject | null
-): { lat: number; lng: number } {
-  const [south, west, north, east] = bounds;
-  // Bias slightly toward center (where urban road/Street View coverage is densest)
-  for (let i = 0; i < 30; i++) {
-    const lat = south + (0.2 + Math.random() * 0.6) * (north - south);
-    const lng = west + (0.2 + Math.random() * 0.6) * (east - west);
-    if (isPointInGeoJSON(lat, lng, geojson)) {
-      return { lat, lng };
-    }
-  }
-  return { lat: (south + north) / 2, lng: (west + east) / 2 };
+/**
+ * Sample a genuinely random drivable road inside a RoadSeedRegion using Overpass,
+ * falling back to a small random road-grid offset within the town/suburb.
+ */
+async function resolveSeedRegionToRandomRoad(seed: RoadSeedRegion): Promise<PanoramaLocation> {
+  const r = seed.radiusDeg;
+  const subSouth = seed.lat - r;
+  const subNorth = seed.lat + r;
+  const subWest = seed.lng - r;
+  const subEast = seed.lng + r;
+
+  const road = await fetchRandomDrivableRoad(subSouth, subWest, subNorth, subEast);
+  const lat = road ? road.lat : seed.lat + (Math.random() - 0.5) * r * 0.7;
+  const lng = road ? road.lng : seed.lng + (Math.random() - 0.5) * r * 0.7;
+  const title = road?.roadName
+    ? `${road.roadName}, ${seed.city}`
+    : `${seed.city}, ${seed.state}`;
+
+  return {
+    id: `road-${seed.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    lat,
+    lng,
+    imageUrl: '',
+    compassAngle: Math.floor(Math.random() * 360),
+    isPano: true,
+    source: 'streetview',
+    title,
+    country: seed.country,
+    countryCode: seed.countryCode,
+    state: seed.state,
+    city: seed.city,
+  };
 }
 
 /**
- * Generate a real street-level PanoramaLocation for any MapDefinition.
- * Uses real interactive 360° Google Street View (keyless embed), Mapillary, or Panoramax.
- * Never returns synthetic / AI-generated buildings.
+ * Generate a genuinely random, real drivable Street View location for any MapDefinition
+ * (World, Diverse World, Famous Places, Rural World, Country, City, or Custom Map).
  */
 export async function fetchValidatedRoundLocation(
   map: MapDefinition,
@@ -169,7 +239,6 @@ export async function fetchValidatedRoundLocation(
       return pick;
     }
 
-    // Use real 360° Google Street View directly at the custom pin coordinates
     return {
       ...pick,
       isPano: true,
@@ -177,49 +246,55 @@ export async function fetchValidatedRoundLocation(
     };
   }
 
-  // 2. City Map (Nominatim bounds + GeoJSON polygon)
+  // 2. City Map (36+ ready-to-play Cities OR any Nominatim-searched city)
   if (map.type === 'city' && map.bounds) {
-    const [south, west, north, east] = map.bounds;
+    const [qS, qW, qN, qE] = pickRandomSubBox(map.bounds, map.geojson, 0.032);
 
-    // Try Mapillary / Panoramax inside the city polygon first for open-source street photos
-    const live = await fetchLivePanoramasInBbox(west, south, east, north, 12);
-    const filtered = live.filter(
-      (c) => !usedIds.has(c.id) && isPointInGeoJSON(c.lat, c.lng, map.geojson)
-    );
-    if (filtered.length > 0) {
-      const candidate = filtered[Math.floor(Math.random() * filtered.length)];
-      if (await validateImageUrl(candidate.imageUrl)) {
-        const rev = await reverseGeocode(candidate.lat, candidate.lng);
-        return {
-          id: candidate.id,
-          lat: candidate.lat,
-          lng: candidate.lng,
-          imageUrl: candidate.imageUrl,
-          compassAngle: candidate.compassAngle,
-          isPano: candidate.isPano,
-          source: candidate.source,
-          title: rev.city ? `${rev.city} — Straßenpanorama` : map.name,
-          country: rev.country || map.subtitle || '',
-          countryCode: rev.countryCode || map.countryCode || '',
-          state: rev.state || '',
-          city: rev.city || map.name,
-          neighbors: buildNeighbors(candidate, live),
-        };
+    // Optional Mapillary if user configured a token
+    if (MAPILLARY_TOKEN) {
+      const live = await fetchMapillaryInBbox(qW, qS, qE, qN, 10);
+      const fresh = live.filter((c) => !usedIds.has(c.id) && isPointInGeoJSON(c.lat, c.lng, map.geojson));
+      if (fresh.length > 0) {
+        const candidate = fresh[Math.floor(Math.random() * fresh.length)];
+        if (await validateImageUrl(candidate.imageUrl)) {
+          const rev = await reverseGeocode(candidate.lat, candidate.lng);
+          return {
+            ...candidate,
+            title: rev.city ? `${rev.city} — Straßenpanorama` : map.name,
+            country: rev.country || map.subtitle || '',
+            countryCode: rev.countryCode || map.countryCode || '',
+            state: rev.state || '',
+            city: rev.city || map.name,
+            neighbors: buildNeighbors(candidate, live),
+          };
+        }
       }
     }
 
-    // Real 360° Google Street View inside the Nominatim city polygon
-    const pt = samplePointInBounds(map.bounds, map.geojson);
-    const rev = await reverseGeocode(pt.lat, pt.lng);
+    // Pick a genuinely random drivable street via Overpass inside this neighborhood sub-box
+    const road =
+      (await fetchRandomDrivableRoad(qS, qW, qN, qE, map.geojson)) ||
+      (await fetchRandomDrivableRoad(
+        map.bounds[0],
+        map.bounds[1],
+        map.bounds[2],
+        map.bounds[3],
+        map.geojson
+      ));
+
+    const lat = road ? road.lat : (qS + qN) / 2 + (Math.random() - 0.5) * 0.015;
+    const lng = road ? road.lng : (qW + qE) / 2 + (Math.random() - 0.5) * 0.015;
+    const rev = await reverseGeocode(lat, lng);
+
     return {
       id: `sv-city-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      lat: pt.lat,
-      lng: pt.lng,
+      lat,
+      lng,
       imageUrl: '',
       compassAngle: Math.floor(Math.random() * 360),
       isPano: true,
       source: 'streetview',
-      title: rev.city ? `${rev.city}, ${rev.country || ''}`.trim() : map.name,
+      title: road?.roadName ? `${road.roadName}, ${rev.city || map.name}` : `${rev.city || map.name}`,
       country: rev.country || map.subtitle || '',
       countryCode: rev.countryCode || map.countryCode || '',
       state: rev.state || '',
@@ -227,38 +302,62 @@ export async function fetchValidatedRoundLocation(
     };
   }
 
-  // 3. Country Map — real 360° Google Street View at curated country coordinates
+  // 3. Famous Places (only this map uses famous landmarks!)
+  if (map.id === 'famous') {
+    const famousPool = CURATED_LOCATIONS.filter((l) => l.category?.includes('famous'));
+    const unused = famousPool.filter((l) => !usedIds.has(l.id));
+    const pool = unused.length ? unused : famousPool;
+    const pick = pool[Math.floor(Math.random() * pool.length)] || CURATED_LOCATIONS[0];
+    return {
+      ...pick,
+      isPano: true,
+      source: 'streetview',
+    };
+  }
+
+  // 4. Country Map — random non-obvious street in that country
   if (map.type === 'country' && map.countryCode) {
-    const countryCurated = CURATED_LOCATIONS.filter(
-      (l) => l.countryCode.toUpperCase() === map.countryCode?.toUpperCase()
-    );
-    if (countryCurated.length > 0) {
-      const unused = countryCurated.filter((l) => !usedIds.has(l.id));
-      const pool = unused.length ? unused : countryCurated;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+    const code = map.countryCode.toUpperCase();
+    const countrySeeds = WORLD_ROAD_SEEDS.filter((s) => s.countryCode === code);
+    if (countrySeeds.length > 0) {
+      const unusedSeeds = countrySeeds.filter((s) => !usedIds.has(s.id));
+      const seedPool = unusedSeeds.length ? unusedSeeds : countrySeeds;
+      const pickedSeed = seedPool[Math.floor(Math.random() * seedPool.length)];
+      usedIds.add(pickedSeed.id);
+      return resolveSeedRegionToRandomRoad(pickedSeed);
+    }
+    // Fallback to bounds random road if country not in seed bank
+    if (map.bounds) {
+      const [qS, qW, qN, qE] = pickRandomSubBox(map.bounds, null, 0.08);
+      const road = await fetchRandomDrivableRoad(qS, qW, qN, qE);
+      const lat = road ? road.lat : (qS + qN) / 2;
+      const lng = road ? road.lng : (qW + qE) / 2;
+      const rev = await reverseGeocode(lat, lng);
       return {
-        ...pick,
+        id: `sv-country-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        lat,
+        lng,
+        imageUrl: '',
+        compassAngle: Math.floor(Math.random() * 360),
         isPano: true,
         source: 'streetview',
+        title: road?.roadName ? `${road.roadName}, ${rev.city || map.name}` : rev.city || map.name,
+        country: rev.country || map.name,
+        countryCode: code,
+        state: rev.state || '',
+        city: rev.city || '',
       };
     }
   }
 
-  // 4. World Maps (diverse / world / famous / rural) — real 360° Google Street View
-  let pool = CURATED_LOCATIONS;
-  if (map.id === 'famous') {
-    pool = CURATED_LOCATIONS.filter((l) => l.category?.includes('famous'));
-  } else if (map.id === 'rural') {
-    pool = CURATED_LOCATIONS.filter((l) => l.category?.includes('rural'));
+  // 5. World / A Diverse World / Rural World — genuinely random, NON-OBVIOUS everyday roads worldwide!
+  let seedPool = WORLD_ROAD_SEEDS;
+  if (map.id === 'rural') {
+    seedPool = WORLD_ROAD_SEEDS.filter((s) => s.rural);
   }
-
-  const unused = pool.filter((l) => !usedIds.has(l.id));
-  const finalPool = unused.length ? unused : pool;
-  const pick = finalPool[Math.floor(Math.random() * finalPool.length)] || CURATED_LOCATIONS[0];
-
-  return {
-    ...pick,
-    isPano: true,
-    source: 'streetview',
-  };
+  const unusedSeeds = seedPool.filter((s) => !usedIds.has(s.id));
+  const candidates = unusedSeeds.length ? unusedSeeds : seedPool;
+  const pickedSeed = candidates[Math.floor(Math.random() * candidates.length)];
+  usedIds.add(pickedSeed.id);
+  return resolveSeedRegionToRandomRoad(pickedSeed);
 }
