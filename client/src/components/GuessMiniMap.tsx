@@ -183,61 +183,97 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
     setTileKey(next);
   };
 
+  const [isMobile, setIsMobile] = useState<boolean>(
+    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Re-invalidate Leaflet size whenever mobile sheet opens
+  useEffect(() => {
+    if (isMobile && expanded) {
+      const t = setTimeout(() => mapRef.current?.invalidateSize({ animate: false }), 220);
+      return () => clearTimeout(t);
+    }
+  }, [isMobile, expanded]);
+
   return (
-    <div
-      className={`minimap-shell ${isBig ? 'expanded' : ''} ${pinned ? 'pinned' : ''}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-    >
-      <div className="minimap-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{ padding: '4px 8px', fontSize: '0.74rem' }}
-            onClick={cycleTiles}
-            title="Kartenstil wechseln"
-          >
-            <Layers size={13} />
-            {TILE_LAYERS[tileKey].label}
-          </button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button
-            type="button"
-            className={`btn btn-sm ${pinned ? 'btn-primary' : ''}`}
-            style={{ padding: '4px 7px' }}
-            onClick={onTogglePin}
-            title={pinned ? 'Karte lösen' : 'Größe anheften'}
-          >
-            {pinned ? <Pin size={13} /> : <PinOff size={13} />}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{ padding: '4px 7px' }}
-            onClick={onToggleExpand}
-            title="Karte vergrößern/verkleinern (M)"
-          >
-            {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-          </button>
-        </div>
-      </div>
-
-      <div ref={mapElRef} className="minimap-canvas" />
-
-      <div className="minimap-footer">
+    <>
+      {/* Mobile Compact Floating Trigger when Map Sheet is collapsed */}
+      {isMobile && !expanded && (
         <button
           type="button"
-          className="btn btn-primary"
-          style={{ width: '100%' }}
-          disabled={!guess || disabled || submitted}
-          onClick={onSubmitGuess}
+          className="btn btn-primary mobile-map-fab"
+          onClick={onToggleExpand}
         >
-          <Send size={15} />
-          {submitted ? 'Tipp eingeloggt — Warte…' : guess ? submitLabel : 'Klicke auf die Karte…'}
+          <Maximize2 size={17} />
+          {guess ? 'Tipp gesetzt · Karte' : 'Karte öffnen'}
         </button>
+      )}
+
+      <div
+        className={`minimap-shell ${isBig ? 'expanded' : ''} ${pinned ? 'pinned' : ''} ${
+          isMobile && !expanded ? 'mobile-hidden' : ''
+        }`}
+        onMouseEnter={() => !isMobile && setHovered(true)}
+        onMouseLeave={() => !isMobile && setHovered(false)}
+      >
+        <div className="minimap-toolbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ padding: '4px 8px', fontSize: '0.74rem' }}
+              onClick={cycleTiles}
+              title="Kartenstil wechseln"
+            >
+              <Layers size={13} />
+              {TILE_LAYERS[tileKey].label}
+            </button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {!isMobile && (
+              <button
+                type="button"
+                className={`btn btn-sm ${pinned ? 'btn-primary' : ''}`}
+                style={{ padding: '4px 7px' }}
+                onClick={onTogglePin}
+                title={pinned ? 'Karte lösen' : 'Größe anheften'}
+              >
+                {pinned ? <Pin size={13} /> : <PinOff size={13} />}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ padding: '4px 7px' }}
+              onClick={onToggleExpand}
+              title="Karte vergrößern/verkleinern (M)"
+            >
+              {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            </button>
+          </div>
+        </div>
+
+        <div ref={mapElRef} className="minimap-canvas" />
+
+        <div className="minimap-footer">
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ width: '100%' }}
+            disabled={!guess || disabled || submitted}
+            onClick={onSubmitGuess}
+          >
+            <Send size={15} />
+            {submitted ? 'Tipp eingeloggt — Warte…' : guess ? submitLabel : 'Klicke auf die Karte…'}
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   );
 };

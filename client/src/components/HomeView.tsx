@@ -97,35 +97,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="page-shell">
-      {/* Hero / Quick Summary */}
-      <div className="section-header" style={{ marginBottom: 28 }}>
+      {/* Clean Hero + Direct Action Bar */}
+      <div className="section-header" style={{ marginBottom: 20 }}>
         <div>
-          <h1 className="page-h1">Entdecke die Welt. Punktgenau.</h1>
+          <h1 className="page-h1">Entdecke die Welt.</h1>
           <p className="page-lead">
-            100 % kostenlose Open-Source-Panoramen (Mapillary, Panoramax &amp; Wikimedia), Leaflet-Karten &amp; Echtzeit-Multiplayer.
+            Zufällige 360°-Straßen weltweit, 36+ Städte, Explorer-Medaillen &amp; P2P-Online-Partys — ohne Account.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <div className="hud-pill" style={{ padding: '8px 14px' }}>
-            <Trophy size={16} color="#f59e0b" />
-            <div>
-              <div className="hud-stat-label">Highscore</div>
-              <div className="hud-stat-val">{stats.bestClassicScore.toLocaleString('de-DE')}</div>
-            </div>
-          </div>
-          <div className="hud-pill" style={{ padding: '8px 14px' }}>
-            <Award size={16} color="#10b981" />
-            <div>
-              <div className="hud-stat-label">Medaillen</div>
-              <div className="hud-stat-val">{medalCount}</div>
-            </div>
-          </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
-            className="btn btn-amber"
+            className="btn btn-primary btn-lg"
+            onClick={handleLaunch}
+          >
+            <Play size={18} fill="currentColor" />
+            Spiel starten
+          </button>
+          <button
+            type="button"
+            className="btn btn-amber btn-lg"
             onClick={() => onNavigate('multiplayer')}
           >
-            <Users size={16} /> Multiplayer-Lobby
+            <Users size={17} /> Party (P2P)
           </button>
         </div>
       </div>

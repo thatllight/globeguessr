@@ -11,6 +11,7 @@ import {
   LogOut,
   MessageSquare,
   Play,
+  Radio,
   Send,
   Shield,
   Swords,
@@ -26,8 +27,8 @@ import {
   PlayerStats,
   Ruleset,
 } from '../types/game';
-import { getSocket } from '../services/socketService';
-import { WORLD_MAPS, COUNTRY_MAPS } from '../data/maps';
+import { P2PMultiplayerSession } from '../services/p2pMultiplayer';
+import { CITY_MAPS, COUNTRY_MAPS, WORLD_MAPS } from '../data/maps';
 import { COUNTRIES, findCountryByCode } from '../data/countryGeo';
 import { formatDistance, reverseGeocode } from '../services/geoService';
 import { PanoramaViewer } from './PanoramaViewer';
@@ -38,25 +39,33 @@ interface MultiplayerLobbyProps {
   stats: PlayerStats;
   selectedMap: MapDefinition;
   initialJoinCode?: string;
+  onChangeName: (name: string, avatar?: string) => void;
 }
 
 const EMOTES = ['🔥', '🎯', '😱', '👏', '💀', '🌍'];
+const AVATARS = ['🧭', '🌍', '🚀', '🦊', '🦉', '⚡'];
 const PIN_COLORS = ['#10b981', '#0ea5e9', '#f43f5e', '#f59e0b', '#a3e635', '#ec4899', '#14b8a6'];
 
 export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   stats,
   selectedMap,
   initialJoinCode = '',
+  onChangeName,
 }) => {
-  const [connected, setConnected] = useState(false);
+  const sessionRef = useRef<P2PMultiplayerSession | null>(null);
+
+  const [playerName, setPlayerName] = useState(stats.playerName === 'Explorer' ? '' : stats.playerName);
+  const [avatar, setAvatar] = useState(stats.avatar || '🧭');
   const [myId, setMyId] = useState('');
   const [room, setRoom] = useState<MPRoomState | null>(null);
   const [joinCode, setJoinCode] = useState(initialJoinCode.toUpperCase());
+  const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
 
   // Active round state
   const [roundStart, setRoundStart] = useState<MPRoundStartPayload | null>(null);
+  const [activeCoords, setActiveCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [roundResult, setRoundResult] = useState<MPRoundResultPayload | null>(null);
   const [heading, setHeading] = useState(0);
   const [resetToken, setResetToken] = useState(0);
@@ -77,70 +86,66 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
 
   const resultMapElRef = useRef<HTMLDivElement | null>(null);
 
+  // Cleanup P2P session on unmount
   useEffect(() => {
-    const socket = getSocket();
-
-    const onConnect = () => {
-      setConnected(true);
-      setMyId(socket.id || '');
-    };
-    const onDisconnect = () => setConnected(false);
-    const onRoomState = (state: MPRoomState) => {
-      setRoom(state);
-      if (state.status === 'lobby') {
-        setRoundStart(null);
-        setRoundResult(null);
-      }
-    };
-    const onRoundStart = (payload: MPRoundStartPayload) => {
-      setRoundStart(payload);
-      setRoundResult(null);
-      setGuess(null);
-      setSubmitted(false);
-      setCountdownNotice('');
-      setHeading(payload.panorama.compassAngle);
-      setResetToken((t) => t + 1);
-    };
-    const onCountdown = (data: { endsAt: number; triggeredBy: string }) => {
-      setRoundStart((prev) => (prev ? { ...prev, endsAt: data.endsAt } : prev));
-      setCountdownNotice(`${data.triggeredBy} hat getippt — Countdown aktiv!`);
-    };
-    const onRoundResult = (payload: MPRoundResultPayload) => {
-      setRoundResult(payload);
-      setTimeLeftSec(null);
-    };
-    const onChat = (msg: any) => {
-      setRoom((prev) => (prev ? { ...prev, chat: [...prev.chat.slice(-49), msg] } : prev));
-    };
-    const onEmote = (ev: { id: string; emote: string; playerName: string }) => {
-      const leftPct = 15 + Math.random() * 70;
-      setFloatingEmotes((prev) => [...prev, { ...ev, leftPct }]);
-      setTimeout(() => {
-        setFloatingEmotes((prev) => prev.filter((e) => e.id !== ev.id));
-      }, 2200);
-    };
-
-    if (socket.connected) onConnect();
-    socket.on('connect', onConnect);
-    socket.on('disconnect', onDisconnect);
-    socket.on('room:state', onRoomState);
-    socket.on('round:start', onRoundStart);
-    socket.on('round:countdown', onCountdown);
-    socket.on('round:result', onRoundResult);
-    socket.on('room:chat', onChat);
-    socket.on('room:emote', onEmote);
-
     return () => {
-      socket.off('connect', onConnect);
-      socket.off('disconnect', onDisconnect);
-      socket.off('room:state', onRoomState);
-      socket.off('round:start', onRoundStart);
-      socket.off('round:countdown', onCountdown);
-      socket.off('round:result', onRoundResult);
-      socket.off('room:chat', onChat);
-      socket.off('room:emote', onEmote);
+      sessionRef.current?.destroy();
+      sessionRef.current = null;
     };
   }, []);
+
+  const ensureSession = (): P2PMultiplayerSession => {
+    if (sessionRef.current) return sessionRef.current;
+    const s = new P2PMultiplayerSession({
+      onRoomState: (state) => {
+        setRoom(state);
+        if (state.status === 'lobby') {
+          setRoundStart(null);
+          setRoundResult(null);
+        }
+      },
+      onRoundStart: (payload) => {
+        setRoundStart(payload);
+        setActiveCoords({ lat: payload.panorama.lat, lng: payload.panorama.lng });
+        setRoundResult(null);
+        setGuess(null);
+        setSubmitted(false);
+        setCountdownNotice('');
+        setHeading(payload.panorama.compassAngle);
+        setResetToken((t) => t + 1);
+      },
+      onCountdown: (data) => {
+        setRoundStart((prev) => (prev ? { ...prev, endsAt: data.endsAt } : prev));
+        setCountdownNotice(`${data.triggeredBy} hat getippt — Countdown aktiv!`);
+      },
+      onRoundResult: (payload) => {
+        setRoundResult(payload);
+        setTimeLeftSec(null);
+      },
+      onChat: (msg) => {
+        setRoom((prev) => {
+          if (!prev) return prev;
+          if (prev.chat.some((c) => c.id === msg.id)) return prev;
+          return { ...prev, chat: [...prev.chat.slice(-49), msg] };
+        });
+      },
+      onEmote: (ev) => {
+        const leftPct = 15 + Math.random() * 70;
+        setFloatingEmotes((prev) => [...prev, { ...ev, leftPct }]);
+        setTimeout(() => {
+          setFloatingEmotes((prev) => prev.filter((e) => e.id !== ev.id));
+        }, 2200);
+      },
+      onError: (msg) => setErrorMsg(msg),
+      onDisconnected: () => {
+        setRoom(null);
+        setRoundStart(null);
+        setRoundResult(null);
+      },
+    });
+    sessionRef.current = s;
+    return s;
+  };
 
   // Live countdown ticker
   useEffect(() => {
@@ -216,42 +221,58 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
     };
   }, [roundResult]);
 
-  const handleCreateRoom = () => {
+  const effectiveName = (playerName.trim() || stats.playerName || 'Spieler').slice(0, 20);
+
+  const handleCreateRoom = async () => {
     setErrorMsg('');
-    const socket = getSocket();
-    socket.emit(
-      'room:create',
-      {
-        playerName: stats.playerName,
-        avatar: stats.avatar,
-        settings: {
-          mode: 'party',
-          mapConfig: selectedMap,
-          rounds: 5,
-          timeLimitSec: 60,
-          afterFirstGuessSec: 15,
-          ruleset: 'move',
-          teamMode: false,
-        },
-      },
-      (res: any) => {
-        if (!res?.ok) setErrorMsg(res?.error || 'Konnte Raum nicht erstellen.');
-      }
-    );
+    setBusy(true);
+    onChangeName(effectiveName, avatar);
+    const session = ensureSession();
+    const res = await session.createRoom(effectiveName, avatar, selectedMap);
+    setBusy(false);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Konnte P2P-Raum nicht erstellen.');
+      return;
+    }
+    setMyId(session.getPlayerId());
   };
 
-  const handleJoinRoom = (e?: React.FormEvent) => {
+  const handleJoinRoom = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    setErrorMsg('');
     const code = joinCode.trim().toUpperCase();
-    if (!code) return;
-    getSocket().emit(
-      'room:join',
-      { code, playerName: stats.playerName, avatar: stats.avatar },
-      (res: any) => {
-        if (!res?.ok) setErrorMsg(res?.error || 'Raum nicht gefunden.');
-      }
-    );
+    if (code.length < 4) return;
+    setErrorMsg('');
+    setBusy(true);
+    onChangeName(effectiveName, avatar);
+    const session = ensureSession();
+    const res = await session.joinRoom(code, effectiveName, avatar);
+    setBusy(false);
+    if (!res.ok) {
+      setErrorMsg(res.error || 'Konnte Raum nicht beitreten.');
+      return;
+    }
+    setMyId(session.getPlayerId());
+  };
+
+  const handleLeaveRoom = () => {
+    sessionRef.current?.destroy();
+    sessionRef.current = null;
+    setRoom(null);
+    setRoundStart(null);
+    setRoundResult(null);
+    setErrorMsg('');
+  };
+
+  const handleMoveStep = (bearingDeg: number) => {
+    if (!activeCoords || roundStart?.ruleset !== 'move') return;
+    const stepMeters = 55;
+    const rad = (bearingDeg * Math.PI) / 180;
+    const dLat = (stepMeters * Math.cos(rad)) / 111320;
+    const dLng =
+      (stepMeters * Math.sin(rad)) /
+      (111320 * Math.max(0.15, Math.cos((activeCoords.lat * Math.PI) / 180)));
+    setActiveCoords({ lat: activeCoords.lat + dLat, lng: activeCoords.lng + dLng });
+    setHeading(bearingDeg);
   };
 
   const handleSubmitMapGuess = async () => {
@@ -262,7 +283,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
       const rev = await reverseGeocode(guess.lat, guess.lng);
       countryCode = rev.countryCode;
     }
-    getSocket().emit('game:guess', {
+    sessionRef.current?.submitGuess({
       lat: guess.lat,
       lng: guess.lng,
       countryCode,
@@ -273,7 +294,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
     if (submitted) return;
     setSubmitted(true);
     const info = findCountryByCode(countryCode);
-    getSocket().emit('game:guess', {
+    sessionRef.current?.submitGuess({
       lat: info?.lat ?? null,
       lng: info?.lng ?? null,
       countryCode,
@@ -283,18 +304,17 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   const sendChat = (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim()) return;
-    getSocket().emit('room:chat', chatInput.trim());
+    sessionRef.current?.sendChat(chatInput.trim());
     setChatInput('');
   };
 
   const sendEmote = (emote: string) => {
-    getSocket().emit('room:emote', emote);
+    sessionRef.current?.sendEmote(emote);
   };
 
   const isHost = Boolean(room && room.hostId === myId);
   const me = room?.players.find((p) => p.id === myId);
 
-  // Floating Emotes Portal
   const emotesOverlay = (
     <>
       {floatingEmotes.map((fe) => (
@@ -314,12 +334,12 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
         {emotesOverlay}
         <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
           <div ref={resultMapElRef} style={{ width: '100%', height: '100%' }} />
-          <div className="hud-pill" style={{ position: 'absolute', top: 16, left: 16, zIndex: 500 }}>
+          <div className="hud-pill" style={{ position: 'absolute', top: 14, left: 14, zIndex: 500 }}>
             <div>
               <div className="hud-stat-label">
                 Runde {roundResult.roundNumber} · {roundResult.mode.toUpperCase()}
               </div>
-              <div style={{ fontWeight: 700 }}>{roundResult.target.title}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{roundResult.target.title}</div>
             </div>
           </div>
 
@@ -328,8 +348,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               className="hud-pill"
               style={{
                 position: 'absolute',
-                top: 16,
-                right: 16,
+                top: 14,
+                right: 14,
                 zIndex: 500,
                 borderColor: 'rgba(244,63,94,0.5)',
               }}
@@ -349,7 +369,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               className="hud-pill"
               style={{
                 position: 'absolute',
-                bottom: 20,
+                bottom: 18,
                 left: '50%',
                 transform: 'translateX(-50%)',
                 zIndex: 500,
@@ -357,22 +377,21 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               }}
             >
               <Trophy size={22} color="#facc15" />
-              <div style={{ fontWeight: 800, fontSize: '1.1rem' }}>
+              <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>
                 Sieger: {roundResult.matchWinner || '—'}
               </div>
             </div>
           )}
         </div>
 
-        <div className="glass-strong" style={{ padding: '18px 24px', borderTop: '1px solid var(--border-strong)' }}>
-          <div style={{ maxWidth: 1180, margin: '0 auto', display: 'grid', gap: 14 }}>
-            {/* Leaderboard */}
+        <div className="glass-strong" style={{ padding: '16px 20px', borderTop: '1px solid var(--border-strong)' }}>
+          <div style={{ maxWidth: 1180, margin: '0 auto', display: 'grid', gap: 12 }}>
             <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
               {roundResult.leaderboard.map((p, idx) => (
                 <div
                   key={p.id}
                   style={{
-                    minWidth: 190,
+                    minWidth: 175,
                     padding: '10px 14px',
                     borderRadius: 12,
                     background: p.eliminated ? 'rgba(244,63,94,0.08)' : 'rgba(255,255,255,0.04)',
@@ -381,12 +400,12 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>
                       #{idx + 1} {p.avatar} {p.name}
                     </span>
                     {room.settings.teamMode && <span className="badge">T{p.team}</span>}
                   </div>
-                  <div className="mono" style={{ fontSize: '0.88rem', marginTop: 4, color: '#10b981', fontWeight: 700 }}>
+                  <div className="mono" style={{ fontSize: '0.86rem', marginTop: 4, color: '#10b981', fontWeight: 700 }}>
                     {room.settings.mode === 'duels'
                       ? `${p.hp.toLocaleString('de-DE')} HP`
                       : room.settings.mode.startsWith('br-')
@@ -399,10 +418,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               ))}
             </div>
 
-            {/* Bottom Controls + Emotes */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginRight: 4 }}>Emotes:</span>
                 {EMOTES.map((em) => (
                   <button key={em} type="button" className="btn btn-icon" onClick={() => sendEmote(em)}>
                     {em}
@@ -419,7 +436,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => getSocket().emit('room:playAgain')}
+                      onClick={() => sessionRef.current?.returnToLobby()}
                     >
                       Zurück zur Lobby
                     </button>
@@ -427,7 +444,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={() => getSocket().emit('game:nextRound')}
+                      onClick={() => sessionRef.current?.nextRound()}
                     >
                       Nächste Runde <ArrowRight size={16} />
                     </button>
@@ -446,7 +463,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   }
 
   // 2. ACTIVE MULTIPLAYER ROUND STAGE
-  if (room && room.status === 'playing' && roundStart) {
+  if (room && room.status === 'playing' && roundStart && activeCoords) {
     const guessedCount = room.players.filter((p) => p.hasGuessed).length;
     const activeCount = room.players.filter((p) => !p.eliminated).length;
     const isBRCountries = roundStart.mode === 'br-countries';
@@ -460,25 +477,25 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
       <div className="game-stage">
         {emotesOverlay}
         <PanoramaViewer
-          lat={roundStart.panorama.lat}
-          lng={roundStart.panorama.lng}
+          lat={activeCoords.lat}
+          lng={activeCoords.lng}
           imageUrl={roundStart.panorama.imageUrl}
           isPano={roundStart.panorama.isPano}
-          compassAngle={roundStart.panorama.compassAngle}
+          compassAngle={heading}
           ruleset={roundStart.ruleset}
           source={roundStart.panorama.source}
           resetToken={resetToken}
           onHeadingChange={setHeading}
+          onMoveStep={handleMoveStep}
         />
 
-        {/* Top HUD */}
         <div className="hud-top">
           <div className="hud-pill">
             <div>
-              <div className="hud-stat-label">Raum {room.code}</div>
-              <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-                Runde {roundStart.roundNumber}
-                {roundStart.totalRounds ? ` / ${roundStart.totalRounds}` : ''}
+              <div className="hud-stat-label">P2P · {room.code}</div>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                R{roundStart.roundNumber}
+                {roundStart.totalRounds ? `/${roundStart.totalRounds}` : ''}
               </div>
             </div>
             {roundStart.mode === 'duels' && (
@@ -503,9 +520,9 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </div>
             )}
             <div>
-              <div className="hud-stat-label">Getippt</div>
+              <div className="hud-stat-label">Tipps</div>
               <div className="hud-stat-val">
-                {guessedCount} / {activeCount}
+                {guessedCount}/{activeCount}
               </div>
             </div>
             {me && roundStart.mode === 'duels' && (
@@ -543,17 +560,16 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           </div>
         )}
 
-        {/* BR Countries Flag Picker */}
         {isBRCountries && !me?.eliminated && (
           <div
             className="glass-strong"
             style={{
               position: 'absolute',
-              left: 16,
-              bottom: 18,
+              left: 14,
+              bottom: 84,
               zIndex: 35,
-              width: 310,
-              maxHeight: 280,
+              width: 'min(300px, calc(100vw - 28px))',
+              maxHeight: 250,
               borderRadius: 16,
               padding: 12,
               display: 'flex',
@@ -562,7 +578,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
             }}
           >
             <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
-              Battle Royale Countries — Land wählen:
+              BR Countries — Land wählen:
             </div>
             <input
               className="input"
@@ -588,7 +604,6 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           </div>
         )}
 
-        {/* Mini-Map */}
         <GuessMiniMap
           guess={guess}
           onSelectGuess={setGuess}
@@ -608,13 +623,13 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
   // 3. LOBBY WAITING ROOM
   if (room) {
     const inviteUrl = `${window.location.origin}${window.location.pathname}?join=${room.code}`;
-    const selectableMaps = [selectedMap, ...WORLD_MAPS, ...COUNTRY_MAPS.slice(0, 12)].filter(
+    const selectableMaps = [selectedMap, ...WORLD_MAPS, ...CITY_MAPS.slice(0, 12), ...COUNTRY_MAPS.slice(0, 10)].filter(
       (m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx
     );
 
     const updateSetting = (patch: Partial<MPRoomState['settings']>) => {
       if (!isHost) return;
-      getSocket().emit('room:updateSettings', patch);
+      sessionRef.current?.updateSettings(patch);
     };
 
     return (
@@ -622,9 +637,11 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
         {emotesOverlay}
         <div className="section-header">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <span className="badge badge-emerald">LIVE LOBBY</span>
-              <span className="mono" style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '0.12em' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
+              <span className="badge badge-emerald">
+                <Radio size={11} /> P2P ONLINE
+              </span>
+              <span className="mono" style={{ fontSize: '1.3rem', fontWeight: 800, letterSpacing: '0.12em' }}>
                 {room.code}
               </span>
               <button
@@ -637,28 +654,21 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                 }}
               >
                 {copiedCode ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                Invite-Link kopieren
+                {copiedCode ? 'Kopiert!' : 'Invite-Link'}
               </button>
             </div>
-            <h1 className="page-h1">Multiplayer-Raum</h1>
+            <h1 className="page-h1">Party-Lobby</h1>
           </div>
 
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={() => {
-                getSocket().emit('room:leave');
-                setRoom(null);
-              }}
-            >
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-danger" onClick={handleLeaveRoom}>
               <LogOut size={15} /> Verlassen
             </button>
             {isHost && (
               <button
                 type="button"
                 className="btn btn-primary btn-lg"
-                onClick={() => getSocket().emit('room:start')}
+                onClick={() => sessionRef.current?.startGame()}
               >
                 <Play size={18} fill="currentColor" /> Spiel starten
               </button>
@@ -666,10 +676,10 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 18 }}>
           {/* Host Settings */}
           <div className="card" style={{ display: 'grid', gap: 14 }}>
-            <h3 style={{ margin: 0 }}>Lobby-Einstellungen {isHost ? '(Host)' : '(Nur Host)'}</h3>
+            <h3 style={{ margin: 0 }}>Einstellungen {isHost ? '(Host)' : '(Nur Host)'}</h3>
 
             <div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Spielmodus</div>
@@ -715,7 +725,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
             </div>
 
             <div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Bewegungsregeln</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Bewegung</div>
               <div className="segmented">
                 {(
                   [
@@ -756,9 +766,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </div>
 
               <div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  Nach 1. Tipp
-                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Nach 1. Tipp</div>
                 <div className="segmented">
                   {[0, 15, 25].map((s) => (
                     <button
@@ -828,18 +836,10 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                 </h3>
                 {room.settings.teamMode && (
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => getSocket().emit('room:switchTeam', 'A')}
-                    >
+                    <button type="button" className="btn btn-sm" onClick={() => sessionRef.current?.switchTeam('A')}>
                       Team A
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => getSocket().emit('room:switchTeam', 'B')}
-                    >
+                    <button type="button" className="btn btn-sm" onClick={() => sessionRef.current?.switchTeam('B')}>
                       Team B
                     </button>
                   </div>
@@ -882,7 +882,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 style={{ margin: 0, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <MessageSquare size={16} color="#0ea5e9" /> Lobby-Chat
+                  <MessageSquare size={16} color="#0ea5e9" /> Chat
                 </h3>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {EMOTES.slice(0, 4).map((em) => (
@@ -893,7 +893,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
                 </div>
               </div>
 
-              <div style={{ height: 170, overflowY: 'auto', display: 'grid', gap: 6, alignContent: 'start' }}>
+              <div style={{ height: 155, overflowY: 'auto', display: 'grid', gap: 6, alignContent: 'start' }}>
                 {room.chat.map((msg) => (
                   <div key={msg.id} style={{ fontSize: '0.84rem', color: msg.system ? 'var(--text-muted)' : 'var(--text-primary)' }}>
                     {!msg.system && <strong style={{ color: '#34d399' }}>{msg.sender}: </strong>}
@@ -905,7 +905,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               <form onSubmit={sendChat} style={{ display: 'flex', gap: 8 }}>
                 <input
                   className="input"
-                  placeholder="Nachricht schreiben…"
+                  placeholder="Nachricht…"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                 />
@@ -920,19 +920,60 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
     );
   }
 
-  // 4. CREATE OR JOIN ENTRY SCREEN
+  // 4. NAME-AND-GO P2P ENTRY SCREEN (Zero Account, Zero Server!)
   return (
     <div className="page-shell">
       <div className="section-header">
         <div>
-          <h1 className="page-h1">Echtzeit-Multiplayer</h1>
+          <h1 className="page-h1">Online Party (P2P)</h1>
           <p className="page-lead">
-            Erstelle eine Lobby mit teilbarem 6-stelligem Raumcode für Party Challenge, Battle Royale (Distance &amp; Countries) oder 6.000-HP Duels.
+            Kein Account, kein Server — einfach Namen eingeben, Party erstellen oder per 6-stelligem Code direkt beitreten.
           </p>
         </div>
-        <span className={`badge ${connected ? 'badge-emerald' : 'badge-rose'}`}>
-          {connected ? 'Socket.io Verbunden' : 'Verbinde mit Server…'}
+        <span className="badge badge-emerald">
+          <Radio size={12} /> WebRTC Peer-to-Peer
         </span>
+      </div>
+
+      {/* Instant Name & Avatar Bar */}
+      <div className="card" style={{ marginBottom: 18, padding: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 220px' }}>
+            <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 6 }}>
+              Dein Spielername
+            </div>
+            <input
+              className="input"
+              maxLength={20}
+              placeholder="Name eingeben (z. B. Alex)…"
+              value={playerName}
+              onChange={(e) => {
+                setPlayerName(e.target.value);
+                if (e.target.value.trim()) onChangeName(e.target.value.trim(), avatar);
+              }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', marginBottom: 6 }}>
+              Icon
+            </div>
+            <div style={{ display: 'flex', gap: 6 }}>
+              {AVATARS.map((av) => (
+                <button
+                  key={av}
+                  type="button"
+                  className={`btn btn-icon ${avatar === av ? 'btn-primary' : ''}`}
+                  onClick={() => {
+                    setAvatar(av);
+                    onChangeName(effectiveName, av);
+                  }}
+                >
+                  {av}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
 
       {errorMsg && (
@@ -950,29 +991,29 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20 }}>
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 18 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
           <div>
-            <h2 style={{ margin: '0 0 8px' }}>Neue Lobby erstellen</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-              Als Host wählst du Karte (Welt, Land, Stadt oder Custom Map), Runden, Zeitlimit, Move/NM/NMPZ und Modus (Party, Battle Royale oder Duels).
+            <h2 style={{ margin: '0 0 6px', fontSize: '1.2rem' }}>Neue Party starten</h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: 1.5 }}>
+              Erstelle direkt im Browser einen Raumcode für Party Challenge, Battle Royale (Distance / Countries) oder 6.000-HP Duels.
             </p>
           </div>
           <button
             type="button"
             className="btn btn-primary btn-lg"
-            disabled={!connected}
+            disabled={busy}
             onClick={handleCreateRoom}
           >
-            <Users size={18} /> Raum erstellen
+            <Users size={18} /> {busy ? 'Verbinde…' : 'Party erstellen'}
           </button>
         </div>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
           <div>
-            <h2 style={{ margin: '0 0 8px' }}>Raum beitreten</h2>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-              Gib den 6-stelligen Raumcode deines Hosts ein, um sofort der Lobby beizutreten.
+            <h2 style={{ margin: '0 0 6px', fontSize: '1.2rem' }}>Per Code beitreten</h2>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: 1.5 }}>
+              Gib den 6-stelligen Raumcode deiner Freunde ein und spiel sofort mit.
             </p>
           </div>
           <form onSubmit={handleJoinRoom} style={{ display: 'flex', gap: 10 }}>
@@ -984,8 +1025,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               value={joinCode}
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
             />
-            <button type="submit" className="btn btn-amber btn-lg" disabled={!connected || joinCode.length < 4}>
-              Beitreten
+            <button type="submit" className="btn btn-amber btn-lg" disabled={busy || joinCode.length < 4}>
+              {busy ? '…' : 'Go'}
             </button>
           </form>
         </div>

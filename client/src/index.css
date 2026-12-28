@@ -741,53 +741,194 @@ textarea {
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* Inline Name-and-Go Chip (Zero Account) */
+.name-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.name-chip:focus-within {
+  border-color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.name-chip-input {
+  width: 108px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  outline: none;
+}
+
+.name-chip-input::placeholder {
+  color: var(--text-muted);
+}
+
+.main-content {
+  flex: 1;
+}
+
+/* Mobile Bottom Navigation (hidden on desktop) */
+.mobile-bottom-nav {
+  display: none;
+}
+
+.mobile-map-fab {
+  display: none;
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   .navbar {
-    padding: 0 12px;
+    height: 56px;
+    padding: 0 14px;
+  }
+
+  .nav-links {
+    display: none;
   }
 
   .nav-subtitle {
     display: none;
   }
 
-  .nav-tab span {
-    display: none;
+  .nav-title {
+    font-size: 1rem;
+  }
+
+  .name-chip-input {
+    width: 82px;
+    font-size: 0.8rem;
+  }
+
+  .main-content {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    background: rgba(9, 14, 19, 0.94);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border-subtle);
+    padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 4px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 10px;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .mobile-nav-item.active {
+    color: var(--accent-emerald);
+    background: var(--accent-emerald-soft);
   }
 
   .page-shell {
-    padding: 18px 14px 48px;
+    padding: 16px 14px 32px;
   }
 
-  .compass-wrap {
-    width: 190px;
-    height: 38px;
+  .section-header {
+    margin-bottom: 16px;
+    gap: 12px;
   }
 
-  .hud-pill {
-    padding: 7px 11px;
+  .card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .grid-modes {
+    grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
 
-  .minimap-shell {
-    width: calc(100vw - 24px);
-    right: 12px;
-    bottom: 12px;
-    height: 210px;
+  .grid-maps {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
+  .hud-top {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .compass-wrap {
+    width: 148px;
+    height: 36px;
+  }
+
+  .hud-pill {
+    padding: 6px 10px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+
+  .hud-stat-val {
+    font-size: 0.92rem;
+  }
+
+  .mobile-map-fab {
+    display: inline-flex;
+    position: fixed;
+    right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    padding: 12px 18px;
+    border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(16, 185, 129, 0.45);
+  }
+
+  .minimap-shell.mobile-hidden {
+    display: none;
+  }
+
+  .minimap-shell,
   .minimap-shell.expanded {
-    width: calc(100vw - 24px);
-    height: 55vh;
+    width: calc(100vw - 20px);
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    height: 60vh;
+    border-radius: 18px;
   }
 
   .hud-left-controls {
-    bottom: 232px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     left: 12px;
     flex-direction: row;
   }
 
   .move-arrows-bar {
-    bottom: 232px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px;
+    gap: 6px;
   }
 }

@@ -5,6 +5,7 @@ import {
   deleteCustomMap,
   loadPlayerStats,
   saveCustomMap,
+  savePlayerStats,
 } from './services/storageService';
 import { Navbar, NavTab } from './components/Navbar';
 import { HomeView } from './components/HomeView';
@@ -20,7 +21,7 @@ export default function App() {
   const [selectedMap, setSelectedMap] = useState<MapDefinition>(WORLD_MAPS[0]);
   const [activeGame, setActiveGame] = useState<GameConfig | null>(null);
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
-  const [showProfile, setShowProfile] = useState(false);
+  const [showStats, setShowStats] = useState(false);
   const [inviteJoinCode, setInviteJoinCode] = useState('');
 
   // Auto-detect ?join=XXXXXX invite links
@@ -34,6 +35,16 @@ export default function App() {
   }, []);
 
   const refreshStats = () => setStats(loadPlayerStats());
+
+  const handleChangeName = (name: string, avatar?: string) => {
+    const updated: PlayerStats = {
+      ...stats,
+      playerName: name.slice(0, 20),
+      avatar: avatar ?? stats.avatar,
+    };
+    savePlayerStats(updated);
+    setStats(updated);
+  };
 
   const quickPlayMap = (map: MapDefinition, mode: GameConfig['mode'] = 'classic') => {
     setSelectedMap(map);
@@ -63,10 +74,11 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         stats={stats}
-        onOpenProfile={() => setShowProfile(true)}
+        onChangeName={(name) => handleChangeName(name)}
+        onOpenStats={() => setShowStats(true)}
       />
 
-      <main style={{ flex: 1 }}>
+      <main className="main-content">
         {activeTab === 'play' && (
           <HomeView
             selectedMap={selectedMap}
@@ -109,14 +121,15 @@ export default function App() {
             stats={stats}
             selectedMap={selectedMap}
             initialJoinCode={inviteJoinCode}
+            onChangeName={handleChangeName}
           />
         )}
       </main>
 
-      {showProfile && (
+      {showStats && (
         <ProfileStatsModal
           stats={stats}
-          onClose={() => setShowProfile(false)}
+          onClose={() => setShowStats(false)}
           onUpdated={(updated) => setStats(updated)}
         />
       )}
