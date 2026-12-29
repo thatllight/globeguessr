@@ -2,7 +2,7 @@ import { MapDefinition, PanoramaLocation, PanoramaNeighbor } from '../types/game
 import { CURATED_LOCATIONS } from '../data/curatedLocations';
 import { WORLD_ROAD_SEEDS, RoadSeedRegion } from '../data/worldRoadSeeds';
 import { WORLD_CAPITAL_SEEDS } from '../data/capitalSeeds';
-import { bearingDegrees, isPointInGeoJSON, reverseGeocode } from './geoService';
+import { bearingDegrees, haversineKm, isPointInGeoJSON, reverseGeocode } from './geoService';
 
 const MAPILLARY_TOKEN = import.meta.env.VITE_MAPILLARY_TOKEN || '';
 
@@ -34,25 +34,54 @@ export function validateImageUrl(url: string, timeoutMs = 4000): Promise<boolean
 }
 
 /**
+ * Extract previously used coordinates stored in usedIds as "pt:lat,lng".
+ */
+function getUsedPoints(usedIds: Set<string>): Array<{ lat: number; lng: number }> {
+  const pts: Array<{ lat: number; lng: number }> = [];
+  usedIds.forEach((id) => {
+    if (id.startsWith('pt:')) {
+      const [latStr, lngStr] = id.slice(3).split(',');
+      const lat = Number(latStr);
+      const lng = Number(lngStr);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        pts.push({ lat, lng });
+      }
+    }
+  });
+  return pts;
+}
+
+function recordUsedPoint(usedIds: Set<string>, lat: number, lng: number, wayId?: number | string): void {
+  usedIds.add(`pt:${lat.toFixed(4)},${lng.toFixed(4)}`);
+  if (wayId != null) {
+    usedIds.add(`way:${wayId}`);
+  }
+}
+
+/**
  * Queries OpenStreetMap Overpass API for a genuinely RANDOM real drivable road
- * (primary, secondary, tertiary, or residential) inside [south, west, north, east].
- * Dropping players onto real drivable streets ensures Google Street View loads
- * car-captured road imagery WITH interactive movement arrows (not static photospheres!).
+ * (primary, secondary, tertiary, residential, or unclassified) inside [south, west, north, east].
+ * Uses a higher element limit (200) inside a tight sub-box + way-ID & spatial anti-clustering
+ * so Overpass never repeatedly returns the same oldest central OSM ways.
  */
 async function fetchRandomDrivableRoad(
   south: number,
   west: number,
   north: number,
   east: number,
-  geojson?: GeoJSON.GeoJsonObject | null
-): Promise<{ lat: number; lng: number; roadName?: string } | null> {
-  const query = `[out:json][timeout:5];way["highway"~"^(primary|secondary|tertiary|residential)$"](${south.toFixed(
+  geojson?: GeoJSON.GeoJsonObject | null,
+  usedIds?: Set<string>,
+  minDistKm = 0
+): Promise<{ lat: number; lng: number; roadName?: string; wayId?: number } | null> {
+  const query = `[out:json][timeout:6];way["highway"~"^(primary|secondary|tertiary|residential|unclassified)$"](${south.toFixed(
     5
-  )},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)});out center 40;`;
+  )},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)});out center 200;`;
+
+  const prevPts = usedIds ? getUsedPoints(usedIds) : [];
 
   for (const endpoint of OVERPASS_MIRRORS) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => controller.abort(), 5000);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -68,14 +97,26 @@ async function fetchRandomDrivableRoad(
         (el: any) =>
           el?.center?.lat != null &&
           el?.center?.lon != null &&
+          (!usedIds || !usedIds.has(`way:${el.id}`)) &&
           isPointInGeoJSON(el.center.lat, el.center.lon, geojson)
       );
       if (valid.length > 0) {
-        const picked = valid[Math.floor(Math.random() * valid.length)];
+        // Prefer roads sufficiently far from previously spawned spots in this match
+        const farEnough =
+          minDistKm > 0 && prevPts.length > 0
+            ? valid.filter((el: any) =>
+                prevPts.every(
+                  (p) => haversineKm(p.lat, p.lng, Number(el.center.lat), Number(el.center.lon)) >= minDistKm
+                )
+              )
+            : valid;
+        const pool = farEnough.length > 0 ? farEnough : valid;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
         return {
           lat: Number(picked.center.lat),
           lng: Number(picked.center.lon),
           roadName: picked.tags?.name || '',
+          wayId: picked.id,
         };
       }
     } catch {
@@ -86,40 +127,93 @@ async function fetchRandomDrivableRoad(
 }
 
 /**
- * Pick a random sub-window inside a larger bounding box so repeated rounds
- * explore completely different neighborhoods of a city or country.
+ * Divide a city/country bounding box into a 5x5 grid of districts and pick an UNVISITED
+ * district cell, returning a tight sub-box (~1-1.5 km) inside it.
+ * Guarantees each round spawns in a completely different part of the city.
  */
-function pickRandomSubBox(
+function pickDiversifiedSubBoxes(
+  mapId: string,
   bounds: [number, number, number, number],
-  geojson?: GeoJSON.GeoJsonObject | null,
-  maxWindowDeg = 0.035
-): [number, number, number, number] {
+  geojson: GeoJSON.GeoJsonObject | null | undefined,
+  usedIds: Set<string>,
+  count = 4,
+  maxWindowDeg = 0.014
+): Array<{ box: [number, number, number, number]; cellKey: string }> {
   const [south, west, north, east] = bounds;
-  const latSpan = north - south;
-  const lngSpan = east - west;
-  const winLat = Math.min(maxWindowDeg, Math.max(0.012, latSpan * 0.28));
-  const winLng = Math.min(maxWindowDeg, Math.max(0.012, lngSpan * 0.28));
+  const latSpan = Math.max(0.004, north - south);
+  const lngSpan = Math.max(0.004, east - west);
 
-  for (let i = 0; i < 20; i++) {
-    const cLat = south + (0.12 + Math.random() * 0.76) * latSpan;
-    const cLng = west + (0.12 + Math.random() * 0.76) * lngSpan;
-    if (isPointInGeoJSON(cLat, cLng, geojson)) {
-      return [
-        Math.max(south, cLat - winLat / 2),
-        Math.max(west, cLng - winLng / 2),
-        Math.min(north, cLat + winLat / 2),
-        Math.min(east, cLng + winLng / 2),
-      ];
+  const gridSize = 5;
+  const cellLat = latSpan / gridSize;
+  const cellLng = lngSpan / gridSize;
+
+  const allCells: Array<{ r: number; c: number; cellKey: string }> = [];
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      allCells.push({ r, c, cellKey: `cell:${mapId}:${r}:${c}` });
     }
   }
-  const midLat = (south + north) / 2;
-  const midLng = (west + east) / 2;
-  return [
-    Math.max(south, midLat - winLat / 2),
-    Math.max(west, midLng - winLng / 2),
-    Math.min(north, midLat + winLat / 2),
-    Math.min(east, midLng + winLng / 2),
-  ];
+
+  // Shuffle cells (Fisher-Yates)
+  for (let i = allCells.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allCells[i], allCells[j]] = [allCells[j], allCells[i]];
+  }
+
+  const unvisited = allCells.filter((cell) => !usedIds.has(cell.cellKey));
+  const ordered = unvisited.length >= count ? unvisited : [...unvisited, ...allCells.filter((c) => usedIds.has(c.cellKey))];
+
+  const winLat = Math.min(maxWindowDeg, Math.max(0.006, cellLat * 0.85));
+  const winLng = Math.min(maxWindowDeg, Math.max(0.006, cellLng * 0.85));
+
+  const results: Array<{ box: [number, number, number, number]; cellKey: string }> = [];
+
+  for (const cell of ordered) {
+    if (results.length >= count) break;
+    const cSouth = south + cell.r * cellLat;
+    const cWest = west + cell.c * cellLng;
+
+    // Sample a random point inside this grid cell that falls inside geojson (if provided)
+    let chosenLat: number | null = null;
+    let chosenLng: number | null = null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const candLat = cSouth + (0.15 + Math.random() * 0.7) * cellLat;
+      const candLng = cWest + (0.15 + Math.random() * 0.7) * cellLng;
+      if (isPointInGeoJSON(candLat, candLng, geojson)) {
+        chosenLat = candLat;
+        chosenLng = candLng;
+        break;
+      }
+    }
+
+    if (chosenLat != null && chosenLng != null) {
+      results.push({
+        cellKey: cell.cellKey,
+        box: [
+          Math.max(south, chosenLat - winLat / 2),
+          Math.max(west, chosenLng - winLng / 2),
+          Math.min(north, chosenLat + winLat / 2),
+          Math.min(east, chosenLng + winLng / 2),
+        ],
+      });
+    }
+  }
+
+  if (results.length === 0) {
+    const midLat = (south + north) / 2;
+    const midLng = (west + east) / 2;
+    results.push({
+      cellKey: `cell:${mapId}:fallback`,
+      box: [
+        Math.max(south, midLat - winLat / 2),
+        Math.max(west, midLng - winLng / 2),
+        Math.min(north, midLat + winLat / 2),
+        Math.min(east, midLng + winLng / 2),
+      ],
+    });
+  }
+
+  return results;
 }
 
 /**
@@ -190,18 +284,40 @@ function buildNeighbors(
 
 /**
  * Sample a genuinely random drivable road inside a RoadSeedRegion using Overpass,
- * falling back to a small random road-grid offset within the town/suburb.
+ * picking a random tight sub-box inside the seed's radius so Overpass does not
+ * repeatedly return the same oldest OSM ways in the city center.
  */
-async function resolveSeedRegionToRandomRoad(seed: RoadSeedRegion): Promise<PanoramaLocation> {
+async function resolveSeedRegionToRandomRoad(
+  seed: RoadSeedRegion,
+  usedIds?: Set<string>
+): Promise<PanoramaLocation> {
   const r = seed.radiusDeg;
-  const subSouth = seed.lat - r;
-  const subNorth = seed.lat + r;
-  const subWest = seed.lng - r;
-  const subEast = seed.lng + r;
+  const win = Math.min(0.014, Math.max(0.007, r * 0.75));
+  let road: { lat: number; lng: number; roadName?: string; wayId?: number } | null = null;
+  let fallbackLat = seed.lat + (Math.random() - 0.5) * r * 1.4;
+  let fallbackLng = seed.lng + (Math.random() - 0.5) * r * 1.4;
 
-  const road = await fetchRandomDrivableRoad(subSouth, subWest, subNorth, subEast);
-  const lat = road ? road.lat : seed.lat + (Math.random() - 0.5) * r * 0.7;
-  const lng = road ? road.lng : seed.lng + (Math.random() - 0.5) * r * 0.7;
+  for (let attempt = 0; attempt < 2 && !road; attempt++) {
+    const cLat = seed.lat + (Math.random() - 0.5) * r * 1.5;
+    const cLng = seed.lng + (Math.random() - 0.5) * r * 1.5;
+    fallbackLat = cLat;
+    fallbackLng = cLng;
+    road = await fetchRandomDrivableRoad(
+      cLat - win / 2,
+      cLng - win / 2,
+      cLat + win / 2,
+      cLng + win / 2,
+      null,
+      usedIds,
+      0.6
+    );
+  }
+
+  const lat = road ? road.lat : fallbackLat;
+  const lng = road ? road.lng : fallbackLng;
+  if (usedIds) {
+    recordUsedPoint(usedIds, lat, lng, road?.wayId);
+  }
   const title = road?.roadName
     ? `${road.roadName}, ${seed.city}`
     : `${seed.city}, ${seed.state}`;
@@ -224,7 +340,7 @@ async function resolveSeedRegionToRandomRoad(seed: RoadSeedRegion): Promise<Pano
 
 /**
  * Generate a genuinely random, real drivable Street View location for any MapDefinition
- * (World, Diverse World, Famous Places, Rural World, Country, City, or Custom Map).
+ * (World, Diverse World, Famous Places, Rural World, Hauptstädte, Country, City, or Custom Map).
  */
 export async function fetchValidatedRoundLocation(
   map: MapDefinition,
@@ -249,15 +365,24 @@ export async function fetchValidatedRoundLocation(
 
   // 2. City Map (36+ ready-to-play Cities OR any Nominatim-searched city)
   if (map.type === 'city' && map.bounds) {
-    const [qS, qW, qN, qE] = pickRandomSubBox(map.bounds, map.geojson, 0.032);
+    const [bS, bW, bN, bE] = map.bounds;
+    const cityDiagKm = haversineKm(bS, bW, bN, bE);
+    const minDistKm = Math.min(2.2, Math.max(0.6, cityDiagKm * 0.16));
+
+    // Pick up to 4 unvisited district cells across a 5x5 city grid
+    const subBoxes = pickDiversifiedSubBoxes(map.id, map.bounds, map.geojson, usedIds, 4, 0.014);
+    const primary = subBoxes[0];
 
     // Optional Mapillary if user configured a token
     if (MAPILLARY_TOKEN) {
+      const [qS, qW, qN, qE] = primary.box;
       const live = await fetchMapillaryInBbox(qW, qS, qE, qN, 10);
       const fresh = live.filter((c) => !usedIds.has(c.id) && isPointInGeoJSON(c.lat, c.lng, map.geojson));
       if (fresh.length > 0) {
         const candidate = fresh[Math.floor(Math.random() * fresh.length)];
         if (await validateImageUrl(candidate.imageUrl)) {
+          usedIds.add(primary.cellKey);
+          recordUsedPoint(usedIds, candidate.lat, candidate.lng);
           const rev = await reverseGeocode(candidate.lat, candidate.lng);
           return {
             ...candidate,
@@ -272,19 +397,25 @@ export async function fetchValidatedRoundLocation(
       }
     }
 
-    // Pick a genuinely random drivable street via Overpass inside this neighborhood sub-box
-    const road =
-      (await fetchRandomDrivableRoad(qS, qW, qN, qE, map.geojson)) ||
-      (await fetchRandomDrivableRoad(
-        map.bounds[0],
-        map.bounds[1],
-        map.bounds[2],
-        map.bounds[3],
-        map.geojson
-      ));
+    // Try unvisited district sub-boxes via Overpass (never fall back to full city bbox!)
+    let road: { lat: number; lng: number; roadName?: string; wayId?: number } | null = null;
+    let chosenCell = primary;
 
-    const lat = road ? road.lat : (qS + qN) / 2 + (Math.random() - 0.5) * 0.015;
-    const lng = road ? road.lng : (qW + qE) / 2 + (Math.random() - 0.5) * 0.015;
+    for (const candidate of subBoxes) {
+      const [qS, qW, qN, qE] = candidate.box;
+      const found = await fetchRandomDrivableRoad(qS, qW, qN, qE, map.geojson, usedIds, minDistKm);
+      if (found) {
+        road = found;
+        chosenCell = candidate;
+        break;
+      }
+    }
+
+    usedIds.add(chosenCell.cellKey);
+    const [cS, cW, cN, cE] = chosenCell.box;
+    const lat = road ? road.lat : cS + Math.random() * (cN - cS);
+    const lng = road ? road.lng : cW + Math.random() * (cE - cW);
+    recordUsedPoint(usedIds, lat, lng, road?.wayId);
     const rev = await reverseGeocode(lat, lng);
 
     return {
@@ -325,14 +456,27 @@ export async function fetchValidatedRoundLocation(
       const seedPool = unusedSeeds.length ? unusedSeeds : countrySeeds;
       const pickedSeed = seedPool[Math.floor(Math.random() * seedPool.length)];
       usedIds.add(pickedSeed.id);
-      return resolveSeedRegionToRandomRoad(pickedSeed);
+      return resolveSeedRegionToRandomRoad(pickedSeed, usedIds);
     }
     // Fallback to bounds random road if country not in seed bank
     if (map.bounds) {
-      const [qS, qW, qN, qE] = pickRandomSubBox(map.bounds, null, 0.08);
-      const road = await fetchRandomDrivableRoad(qS, qW, qN, qE);
-      const lat = road ? road.lat : (qS + qN) / 2;
-      const lng = road ? road.lng : (qW + qE) / 2;
+      const subBoxes = pickDiversifiedSubBoxes(map.id, map.bounds, null, usedIds, 2, 0.04);
+      let road: { lat: number; lng: number; roadName?: string; wayId?: number } | null = null;
+      let chosenCell = subBoxes[0];
+      for (const candidate of subBoxes) {
+        const [qS, qW, qN, qE] = candidate.box;
+        const found = await fetchRandomDrivableRoad(qS, qW, qN, qE, null, usedIds, 2.0);
+        if (found) {
+          road = found;
+          chosenCell = candidate;
+          break;
+        }
+      }
+      usedIds.add(chosenCell.cellKey);
+      const [cS, cW, cN, cE] = chosenCell.box;
+      const lat = road ? road.lat : (cS + cN) / 2;
+      const lng = road ? road.lng : (cW + cE) / 2;
+      recordUsedPoint(usedIds, lat, lng, road?.wayId);
       const rev = await reverseGeocode(lat, lng);
       return {
         id: `sv-country-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -362,5 +506,5 @@ export async function fetchValidatedRoundLocation(
   const candidates = unusedSeeds.length ? unusedSeeds : seedPool;
   const pickedSeed = candidates[Math.floor(Math.random() * candidates.length)];
   usedIds.add(pickedSeed.id);
-  return resolveSeedRegionToRandomRoad(pickedSeed);
+  return resolveSeedRegionToRandomRoad(pickedSeed, usedIds);
 }
