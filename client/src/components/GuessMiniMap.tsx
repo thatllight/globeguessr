@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Layers, Maximize2, Minimize2, Pin, PinOff, Send } from 'lucide-react';
-import { createPinIcon, MAP_TILE_PROVIDERS, MapTileKey } from '../utils/mapPins';
+import { createPinIcon, createTileLayerGroup, MAP_TILE_PROVIDERS, MapTileKey } from '../utils/mapPins';
 
 interface GuessMiniMapProps {
   guess: { lat: number; lng: number } | null;
@@ -57,15 +57,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
     if (tileGroupRef.current) {
       map.removeLayer(tileGroupRef.current);
     }
-    const cfg = MAP_TILE_PROVIDERS[key];
-    const group = L.layerGroup();
-    L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      maxZoom: cfg.maxZoom,
-    }).addTo(group);
-    if ('overlayUrl' in cfg && cfg.overlayUrl) {
-      L.tileLayer(cfg.overlayUrl, { maxZoom: cfg.maxZoom }).addTo(group);
-    }
+    const group = createTileLayerGroup(key);
     group.addTo(map);
     tileGroupRef.current = group;
   };
@@ -78,7 +70,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       center: [22, 10],
       zoom: 2,
       minZoom: 1,
-      maxZoom: 18,
+      maxZoom: 20,
       zoomControl: true,
       worldCopyJump: true,
     });
@@ -164,7 +156,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   }, [isBig, isMobile, expanded]);
 
   const cycleTiles = () => {
-    const order: MapTileKey[] = ['street', 'dark', 'satellite', 'osm'];
+    const order: MapTileKey[] = ['street', 'satellite', 'terrain', 'dark', 'osm'];
     const next = order[(order.indexOf(tileKey) + 1) % order.length];
     setTileKey(next);
   };
@@ -196,7 +188,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
               className="btn btn-sm"
               style={{ padding: '4px 8px', fontSize: '0.74rem' }}
               onClick={cycleTiles}
-              title="Kartenstil wechseln (Weltkarte / Dark / Satellit / OSM)"
+              title="Kartenstil wechseln (Google Maps / Satellit / Gelände / Dark / OSM)"
             >
               <Layers size={13} />
               {MAP_TILE_PROVIDERS[tileKey].label}

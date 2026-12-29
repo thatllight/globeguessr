@@ -37,8 +37,8 @@ import { GuessMiniMap } from './GuessMiniMap';
 import {
   createPinIcon,
   createTargetFlagIcon,
+  createTileLayerGroup,
   getPlayerPinColor,
-  MAP_TILE_PROVIDERS,
 } from '../utils/mapPins';
 import { formatDurationHint, NumericSettingControl } from './NumericSettingControl';
 
@@ -179,10 +179,7 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
       zoom: 3,
       worldCopyJump: true,
     });
-    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
-      attribution: MAP_TILE_PROVIDERS.street.attribution,
-      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
-    }).addTo(map);
+    createTileLayerGroup('street').addTo(map);
 
     const rosterIds = room?.players.map((p) => p.id) || [];
     const tLatLng: [number, number] = [roundResult.target.lat, roundResult.target.lng];

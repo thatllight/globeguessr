@@ -1,14 +1,29 @@
 import L from 'leaflet';
 
 /**
- * 100% Free, Zero-API-Key High-Quality World Map Tile Layers.
+ * High-Quality World Map Tile Layers (Google Maps default + Terrain, Hybrid, Dark & OSM).
  */
 export const MAP_TILE_PROVIDERS = {
   street: {
-    label: 'Weltkarte',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; World Street Map',
-    maxZoom: 18,
+    label: 'Google Maps',
+    url: 'https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}&hl=de',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+    attribution: '&copy; Google Maps',
+    maxZoom: 20,
+  },
+  satellite: {
+    label: 'Satellit',
+    url: 'https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}&hl=de',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+    attribution: '&copy; Google Maps',
+    maxZoom: 20,
+  },
+  terrain: {
+    label: 'Gelände',
+    url: 'https://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}&hl=de',
+    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+    attribution: '&copy; Google Maps',
+    maxZoom: 20,
   },
   dark: {
     label: 'Dark',
@@ -17,12 +32,6 @@ export const MAP_TILE_PROVIDERS = {
       'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
     attribution: 'Tiles &copy; Esri &mdash; Dark Gray Canvas',
     maxZoom: 16,
-  },
-  satellite: {
-    label: 'Satellit',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; World Imagery',
-    maxZoom: 18,
   },
   osm: {
     label: 'OSM',
@@ -33,6 +42,26 @@ export const MAP_TILE_PROVIDERS = {
 } as const;
 
 export type MapTileKey = keyof typeof MAP_TILE_PROVIDERS;
+
+/**
+ * Create a Leaflet LayerGroup for the given tile provider key (handling subdomains & overlays).
+ */
+export function createTileLayerGroup(key: MapTileKey): L.LayerGroup {
+  const cfg = MAP_TILE_PROVIDERS[key];
+  const group = L.layerGroup();
+  const options: L.TileLayerOptions = {
+    attribution: cfg.attribution,
+    maxZoom: cfg.maxZoom,
+  };
+  if ('subdomains' in cfg && cfg.subdomains) {
+    options.subdomains = [...cfg.subdomains];
+  }
+  L.tileLayer(cfg.url, options).addTo(group);
+  if ('overlayUrl' in cfg && cfg.overlayUrl) {
+    L.tileLayer(cfg.overlayUrl, { maxZoom: cfg.maxZoom }).addTo(group);
+  }
+  return group;
+}
 
 /**
  * High-contrast distinct pin colors for players.

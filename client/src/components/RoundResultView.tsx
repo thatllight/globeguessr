@@ -4,7 +4,7 @@ import { ArrowRight, CheckCircle2, Clock, ExternalLink, MapPin, XCircle } from '
 import { RoundGuessRecord } from '../types/game';
 import { formatDistance } from '../services/geoService';
 import { findCountryByCode } from '../data/countryGeo';
-import { createPinIcon, createTargetFlagIcon, MAP_TILE_PROVIDERS } from '../utils/mapPins';
+import { createPinIcon, createTargetFlagIcon, createTileLayerGroup } from '../utils/mapPins';
 
 interface RoundResultViewProps {
   record: RoundGuessRecord;
@@ -46,10 +46,7 @@ export const RoundResultView: React.FC<RoundResultViewProps> = ({
       worldCopyJump: true,
     });
 
-    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
-      attribution: MAP_TILE_PROVIDERS.street.attribution,
-      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
-    }).addTo(map);
+    createTileLayerGroup('street').addTo(map);
 
     const tLatLng: [number, number] = [record.target.lat, record.target.lng];
     L.marker(tLatLng, { icon: createTargetFlagIcon() })

@@ -3,7 +3,7 @@ import L from 'leaflet';
 import { Check, Copy, Download, MapPin, Play, Plus, Save, Trash2 } from 'lucide-react';
 import { MapDefinition, PanoramaLocation } from '../types/game';
 import { decodeCustomMapCode, encodeCustomMapCode } from '../services/storageService';
-import { createPinIcon, MAP_TILE_PROVIDERS } from '../utils/mapPins';
+import { createPinIcon, createTileLayerGroup } from '../utils/mapPins';
 
 interface CustomMapCreatorProps {
   onSaveMap: (map: MapDefinition) => void;
@@ -32,10 +32,7 @@ export const CustomMapCreator: React.FC<CustomMapCreatorProps> = ({ onSaveMap, o
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const map = L.map(mapElRef.current, { center: [48.5, 10], zoom: 4, worldCopyJump: true });
-    L.tileLayer(MAP_TILE_PROVIDERS.street.url, {
-      attribution: MAP_TILE_PROVIDERS.street.attribution,
-      maxZoom: MAP_TILE_PROVIDERS.street.maxZoom,
-    }).addTo(map);
+    createTileLayerGroup('street').addTo(map);
 
     markersLayerRef.current = L.layerGroup().addTo(map);
     map.on('click', (e: L.LeafletMouseEvent) => {
