@@ -290,7 +290,7 @@ export const MapLibrary: React.FC<MapLibraryProps> = ({
           <div className="card">
             <h3 style={{ marginTop: 0, marginBottom: 6 }}>Jede beliebige Stadt weltweit suchen (OSM)</h3>
             <p style={{ marginTop: 0, color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
-              Gib eine beliebige Stadt ein (z. B. Bremen, Tokio, New York, Paris). TerraGuess lädt die exakte Stadtgrenze über OpenStreetMap Nominatim und generiert gültige Panoramen innerhalb des Polygons.
+              Gib eine beliebige Stadt ein (z. B. Bremen, Tokio, New York, Paris). GlobeGuessr lädt die exakte Stadtgrenze über OpenStreetMap Nominatim und generiert gültige Panoramen innerhalb des Polygons.
             </p>
 
             <form

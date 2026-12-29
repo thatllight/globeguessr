@@ -78,7 +78,7 @@ export function getPlayerPinColor(playerId: string, rosterIds?: string[]): strin
 export function createPinIcon(color: string, label = ''): L.DivIcon {
   const safeLabel = (label || '').slice(0, 2).toUpperCase();
   return L.divIcon({
-    className: 'tg-svg-pin',
+    className: 'gg-svg-pin',
     html: `<div style="position:relative;width:30px;height:40px;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.55));">
       <svg viewBox="0 0 30 40" width="30" height="40" xmlns="http://www.w3.org/2000/svg">
         <path d="M15 1.5C7.8 1.5 2 7.3 2 14.5C2 24.2 15 38.5 15 38.5C15 38.5 28 24.2 28 14.5C28 7.3 22.2 1.5 15 1.5Z"
@@ -101,7 +101,7 @@ export function createPinIcon(color: string, label = ''): L.DivIcon {
  */
 export function createTargetFlagIcon(): L.DivIcon {
   return L.divIcon({
-    className: 'tg-target-flag-pin',
+    className: 'gg-target-flag-pin',
     html: `<div style="position:relative;width:34px;height:44px;filter:drop-shadow(0 5px 10px rgba(0,0,0,0.65));">
       <svg viewBox="0 0 34 44" width="34" height="44" xmlns="http://www.w3.org/2000/svg">
         <path d="M17 1.5C9 1.5 2.5 8 2.5 16C2.5 26.8 17 42.5 17 42.5C17 42.5 31.5 26.8 31.5 16C31.5 8 25 1.5 17 1.5Z"

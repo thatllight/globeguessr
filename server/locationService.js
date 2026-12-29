@@ -1,5 +1,5 @@
 /**
- * TerraGuess / GeoWorld — Location & Free Street-Level Panorama Service
+ * GlobeGuessr — Location & Free Street-Level Panorama Service
  *
  * Hierarchy (100% free, NO Google Maps API):
  *  1. Mapillary Graph API v4 (when MAPILLARY_TOKEN is set in .env)
@@ -10,7 +10,7 @@
  */
 
 const NOMINATIM_HEADERS = {
-  'User-Agent': 'TerraGuess-GeoWorld/1.0 (https://github.com/thatllight/globeguessr)',
+  'User-Agent': 'GlobeGuessr/1.0 (https://github.com/thatllight/globeguessr)',
   Accept: 'application/json',
 };
 

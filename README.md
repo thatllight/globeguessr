@@ -1,4 +1,4 @@
-# TerraGuess (GeoWorld) — 360° Open-Source Geo-Guessing Web-App
+# GlobeGuessr — 360° Open-Source Geo-Guessing Web-App
 
 Eine moderne, performante Geo-Guessing-Web-App mit allen Kernfunktionen von **GeoGuessr** und **OpenGuessr** — **100 % kostenlos ohne Google Maps API**.
 
@@ -20,7 +20,7 @@ Eine moderne, performante Geo-Guessing-Web-App mit allen Kernfunktionen von **Ge
   - Weltkarten (*A Diverse World*, *World*, *Famous Places*, *Rural World*)
   - 36+ einzelne Länder
   - **Beliebige Stadt suchen** (z. B. Bremen, Tokio, New York, Paris) mit Live-GeoJSON-Grenze
-  - **Custom Map Creator** mit teilbarem Map-Code (`TG1-...`)
+  - **Custom Map Creator** mit teilbarem Map-Code (`GG1-...`)
 - **Echtzeit-Multiplayer (Node.js + Socket.io):**
   - 6-stellige Raumcodes & Invite-Links (`?join=CODE`)
   - **Party / Live Challenge**, **Battle Royale (Distance & Countries)** & **Duels (6.000 HP + Damage-Multiplikator ab Runde 5)**

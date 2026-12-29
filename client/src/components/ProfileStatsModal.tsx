@@ -38,7 +38,7 @@ export const ProfileStatsModal: React.FC<ProfileStatsModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `terraguess-profil-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `globeguessr-profil-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

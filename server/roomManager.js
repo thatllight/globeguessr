@@ -1,5 +1,5 @@
 /**
- * TerraGuess / GeoWorld — Real-Time Multiplayer Room Manager (Socket.io)
+ * GlobeGuessr — Real-Time Multiplayer Room Manager (Socket.io)
  */
 
 import {

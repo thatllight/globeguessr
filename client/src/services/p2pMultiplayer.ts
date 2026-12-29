@@ -14,7 +14,7 @@ import { boundsScaleKm, calculateScore, haversineKm } from './geoService';
 import { fetchValidatedRoundLocation } from './panoramaProvider';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PEER_PREFIX = 'terraguess-p2p-';
+const PEER_PREFIX = 'globeguessr-p2p-';
 
 const ICE_CONFIG: RTCConfiguration = {
   iceServers: [

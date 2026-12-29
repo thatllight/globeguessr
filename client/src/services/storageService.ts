@@ -6,7 +6,8 @@ import {
 } from '../types/game';
 import { computeMedal } from './geoService';
 
-const STORAGE_KEY = 'terraguess_geoworld_profile_v1';
+const STORAGE_KEY = 'globeguessr_profile_v1';
+const LEGACY_STORAGE_KEY = 'terraguess_geoworld_profile_v1';
 
 const MEDAL_RANK: Record<MedalTier, number> = {
   none: 0,
@@ -33,7 +34,13 @@ export function getDefaultStats(): PlayerStats {
 
 export function loadPlayerStats(): PlayerStats {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (raw) {
+        localStorage.setItem(STORAGE_KEY, raw);
+      }
+    }
     if (!raw) return getDefaultStats();
     const parsed = JSON.parse(raw);
     return {
@@ -159,13 +166,14 @@ export function encodeCustomMapCode(map: MapDefinition): string {
     })),
   };
   const json = JSON.stringify(payload);
-  return 'TG1-' + btoa(unescape(encodeURIComponent(json)));
+  return 'GG1-' + btoa(unescape(encodeURIComponent(json)));
 }
 
 export function decodeCustomMapCode(code: string): MapDefinition | null {
   try {
     const trimmed = code.trim();
-    const raw = trimmed.startsWith('TG1-') ? trimmed.slice(4) : trimmed;
+    const raw =
+      trimmed.startsWith('GG1-') || trimmed.startsWith('TG1-') ? trimmed.slice(4) : trimmed;
     const json = decodeURIComponent(escape(atob(raw)));
     const p = JSON.parse(json);
     if (!p?.n || !Array.isArray(p?.l) || p.l.length === 0) return null;

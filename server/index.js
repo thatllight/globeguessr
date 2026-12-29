@@ -27,7 +27,7 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
-    name: 'TerraGuess / GeoWorld API',
+    name: 'GlobeGuessr API',
     hasMapillaryToken: Boolean(MAPILLARY_TOKEN),
     providers: [MAPILLARY_TOKEN ? 'mapillary' : null, 'panoramax', 'wikimedia-curated'].filter(Boolean),
   });
@@ -102,7 +102,7 @@ app.get('/api/image-proxy', async (req, res) => {
     const timer = setTimeout(() => controller.abort(), 7000);
     const upstream = await fetch(rawUrl, {
       headers: {
-        'User-Agent': 'TerraGuess-GeoWorld/1.0 (https://github.com/thatllight/globeguessr)',
+        'User-Agent': 'GlobeGuessr/1.0 (https://github.com/thatllight/globeguessr)',
         Accept: 'image/webp,image/jpeg,image/png,*/*',
       },
       signal: controller.signal,
@@ -163,8 +163,8 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`[TerraGuess] Server listening on http://localhost:${PORT}`);
+  console.log(`[GlobeGuessr] Server listening on http://localhost:${PORT}`);
   console.log(
-    `[TerraGuess] Panorama Providers: ${MAPILLARY_TOKEN ? 'Mapillary + ' : ''}Panoramax (free) + Curated Fallback`
+    `[GlobeGuessr] Panorama Providers: ${MAPILLARY_TOKEN ? 'Mapillary + ' : ''}Panoramax (free) + Curated Fallback`
   );
 });

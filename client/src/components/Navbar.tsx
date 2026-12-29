@@ -43,8 +43,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <Globe2 size={20} strokeWidth={2.3} />
           </div>
           <div>
-            <div className="nav-title">TerraGuess</div>
-            <div className="nav-subtitle">GeoWorld</div>
+            <div className="nav-title">GlobeGuessr</div>
+            <div className="nav-subtitle">360° Geo-Guessing</div>
           </div>
         </div>
 

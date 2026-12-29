@@ -1,7 +1,7 @@
 {
-  "name": "terraguess-geoworld",
+  "name": "globeguessr",
   "version": "1.0.0",
-  "description": "TerraGuess (GeoWorld) — High-End Open-Source Geo-Guessing Web App with 360° Panoramas, Explorer Mode, City Search & Real-Time Multiplayer",
+  "description": "GlobeGuessr — High-End Open-Source Geo-Guessing Web App with 360° Panoramas, Explorer Mode, City Search & Real-Time Multiplayer",
   "private": true,
   "type": "module",
   "scripts": {

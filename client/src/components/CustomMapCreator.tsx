@@ -136,7 +136,7 @@ export const CustomMapCreator: React.FC<CustomMapCreatorProps> = ({ onSaveMap, o
         <div>
           <h1 className="page-h1">Custom Map Creator</h1>
           <p className="page-lead">
-            Klicke auf die Karte, um eigene Orte hinzuzufügen. Ohne eigene Bild-URL sucht TerraGuess automatisch ein freies Panoramax-/Mapillary-Straßenbild an der Koordinate.
+            Klicke auf die Karte, um eigene Orte hinzuzufügen. Ohne eigene Bild-URL sucht GlobeGuessr automatisch ein freies Panoramax-/Mapillary-Straßenbild an der Koordinate.
           </p>
         </div>
       </div>
@@ -302,7 +302,7 @@ export const CustomMapCreator: React.FC<CustomMapCreatorProps> = ({ onSaveMap, o
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 className="input mono"
-                placeholder="TG1-..."
+                placeholder="GG1-..."
                 value={importCode}
                 onChange={(e) => setImportCode(e.target.value)}
               />
