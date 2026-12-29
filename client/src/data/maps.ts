@@ -39,6 +39,15 @@ export const WORLD_MAPS: MapDefinition[] = [
     badge: 'Experte',
     bounds: [-55, -165, 72, 175],
   },
+  {
+    id: 'capitals',
+    name: 'Hauptstädte',
+    subtitle: 'Spawne weltweit nur in Hauptstädten & errate das richtige Land',
+    type: 'world',
+    flag: '👑',
+    badge: 'Neu',
+    bounds: [-55, -165, 72, 175],
+  },
 ];
 
 export const COUNTRY_MAPS: MapDefinition[] = COUNTRIES.map((c) => ({

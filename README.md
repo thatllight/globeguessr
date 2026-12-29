@@ -17,7 +17,7 @@ Eine moderne, performante Geo-Guessing-Web-App mit allen Kernfunktionen von **Ge
   - **Timed & Blink Mode:** 10s / 30s / 60s oder Blink (1–3 Sekunden Sichtbarkeit)
   - **Explorer Mode:** Interaktive Weltkarte mit Bronze-, Silber-, Gold- & Platin-Medaillen pro Land
 - **Karten-Bibliothek & Custom Maps:**
-  - Weltkarten (*A Diverse World*, *World*, *Famous Places*, *Rural World*)
+  - Weltkarten (*A Diverse World*, *World*, *Famous Places*, *Rural World*, *Hauptstädte*)
   - 36+ einzelne Länder
   - **Beliebige Stadt suchen** (z. B. Bremen, Tokio, New York, Paris) mit Live-GeoJSON-Grenze
   - **Custom Map Creator** mit teilbarem Map-Code (`GG1-...`)

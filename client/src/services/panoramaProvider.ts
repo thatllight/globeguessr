@@ -1,6 +1,7 @@
 import { MapDefinition, PanoramaLocation, PanoramaNeighbor } from '../types/game';
 import { CURATED_LOCATIONS } from '../data/curatedLocations';
 import { WORLD_ROAD_SEEDS, RoadSeedRegion } from '../data/worldRoadSeeds';
+import { WORLD_CAPITAL_SEEDS } from '../data/capitalSeeds';
 import { bearingDegrees, isPointInGeoJSON, reverseGeocode } from './geoService';
 
 const MAPILLARY_TOKEN = import.meta.env.VITE_MAPILLARY_TOKEN || '';
@@ -350,9 +351,11 @@ export async function fetchValidatedRoundLocation(
     }
   }
 
-  // 5. World / A Diverse World / Rural World — genuinely random, NON-OBVIOUS everyday roads worldwide!
+  // 5. World / A Diverse World / Rural World / Hauptstädte — genuinely random drivable roads worldwide!
   let seedPool = WORLD_ROAD_SEEDS;
-  if (map.id === 'rural') {
+  if (map.id === 'capitals') {
+    seedPool = WORLD_CAPITAL_SEEDS;
+  } else if (map.id === 'rural') {
     seedPool = WORLD_ROAD_SEEDS.filter((s) => s.rural);
   }
   const unusedSeeds = seedPool.filter((s) => !usedIds.has(s.id));

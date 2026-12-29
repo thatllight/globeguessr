@@ -637,6 +637,21 @@ export async function pickMultiplayerLocation(mapConfig, usedIds = new Set(), ma
     pool = pool.filter((l) => l.category.includes('famous'));
   } else if (mapConfig?.id === 'rural') {
     pool = pool.filter((l) => l.category.includes('rural'));
+  } else if (mapConfig?.id === 'capitals') {
+    const capitalCities = new Set([
+      'Berlin',
+      'Tokyo',
+      'Paris',
+      'London',
+      'Rome',
+      'Reykjavík',
+      'Amsterdam',
+      'Seoul',
+      'Cape Town',
+      'Buenos Aires',
+    ]);
+    const capitals = pool.filter((l) => capitalCities.has(l.city));
+    if (capitals.length) pool = capitals;
   }
 
   const unused = pool.filter((l) => !usedIds.has(l.id));
