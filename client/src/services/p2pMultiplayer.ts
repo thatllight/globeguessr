@@ -434,7 +434,20 @@ export class P2PMultiplayerSession {
 
   public updateSettings(patch: Partial<MPRoomSettings>): void {
     if (!this.isHost || !this.roomState || this.roomState.status !== 'lobby') return;
-    this.roomState.settings = { ...this.roomState.settings, ...patch };
+    const next: MPRoomSettings = { ...this.roomState.settings, ...patch };
+    if (patch.rounds !== undefined) {
+      const r = Math.round(Number(patch.rounds));
+      next.rounds = Number.isFinite(r) ? Math.min(100, Math.max(1, r)) : 5;
+    }
+    if (patch.timeLimitSec !== undefined) {
+      const t = Math.round(Number(patch.timeLimitSec));
+      next.timeLimitSec = Number.isFinite(t) ? Math.min(3600, Math.max(0, t)) : 60;
+    }
+    if (patch.afterFirstGuessSec !== undefined) {
+      const a = Math.round(Number(patch.afterFirstGuessSec));
+      next.afterFirstGuessSec = Number.isFinite(a) ? Math.min(300, Math.max(0, a)) : 15;
+    }
+    this.roomState.settings = next;
     this.broadcastRoomState();
   }
 

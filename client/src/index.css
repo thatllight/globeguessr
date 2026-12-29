@@ -425,6 +425,138 @@ textarea {
   font-weight: 700;
 }
 
+.segmented-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Custom Numeric Setting Control */
+.numeric-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.numeric-setting-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.numeric-setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.numeric-setting-hint {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.numeric-setting-bar {
+  align-items: center;
+}
+
+.segmented-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--border-subtle);
+  margin: 0 2px;
+}
+
+.segmented-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(15, 23, 34, 0.85);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.segmented-custom:focus-within {
+  border-color: var(--accent-emerald);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+}
+
+.segmented-custom.active {
+  border-color: rgba(16, 185, 129, 0.75);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.segmented-custom.disabled {
+  opacity: 0.55;
+}
+
+.segmented-number-input {
+  width: 52px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  padding: 4px 2px;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.segmented-number-input::-webkit-outer-spin-button,
+.segmented-number-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.segmented-number-input:disabled {
+  cursor: not-allowed;
+}
+
+.segmented-unit {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  padding-right: 3px;
+  user-select: none;
+}
+
+.segmented-step-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.segmented-step-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.22);
+  color: var(--text-primary);
+}
+
+.segmented-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* Fullscreen Gameplay Stage */
 .game-stage {
   position: fixed;

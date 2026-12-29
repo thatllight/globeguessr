@@ -20,6 +20,7 @@ import {
   SingleplayerMode,
 } from '../types/game';
 import { CITY_MAPS, WORLD_MAPS } from '../data/maps';
+import { formatDurationHint, NumericSettingControl } from './NumericSettingControl';
 
 interface HomeViewProps {
   selectedMap: MapDefinition;
@@ -249,68 +250,67 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <Clock size={13} /> Zeitlimit / Runde
-                </div>
-                <div className="segmented">
-                  {[
-                    [0, '∞'],
-                    [10, '10s'],
-                    [30, '30s'],
-                    [60, '60s'],
-                  ].map(([sec, lbl]) => (
-                    <button
-                      key={sec}
-                      type="button"
-                      className={`segmented-btn ${timeLimitSec === sec ? 'active' : ''}`}
-                      onClick={() => setTimeLimitSec(Number(sec))}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <NumericSettingControl
+                label={
+                  <>
+                    <Clock size={13} /> Zeitlimit / Runde
+                  </>
+                }
+                ariaLabel="Zeitlimit pro Runde in Sekunden"
+                value={timeLimitSec}
+                onChange={setTimeLimitSec}
+                min={0}
+                max={3600}
+                step={5}
+                unit="s"
+                presets={[
+                  { value: 0, label: '∞' },
+                  { value: 15, label: '15s' },
+                  { value: 30, label: '30s' },
+                  { value: 60, label: '60s' },
+                  { value: 120, label: '2m' },
+                ]}
+                formatHint={(v) => formatDurationHint(v, 'Unbegrenzt')}
+              />
 
               {mode === 'blink' && (
-                <div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                    Blink-Dauer
-                  </div>
-                  <div className="segmented">
-                    {[1, 2, 3].map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className={`segmented-btn ${blinkDurationSec === s ? 'active' : ''}`}
-                        onClick={() => setBlinkDurationSec(s)}
-                      >
-                        {s}s
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <NumericSettingControl
+                  label="Blink-Dauer"
+                  ariaLabel="Blink-Dauer in Sekunden"
+                  value={blinkDurationSec}
+                  onChange={setBlinkDurationSec}
+                  min={0.5}
+                  max={30}
+                  step={0.5}
+                  unit="s"
+                  allowFloat
+                  presets={[
+                    { value: 1, label: '1s' },
+                    { value: 2, label: '2s' },
+                    { value: 3, label: '3s' },
+                  ]}
+                  formatHint={(v) => `${v} Sek.`}
+                />
               )}
 
               {!isStreak && (
-                <div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
-                    Runden
-                  </div>
-                  <div className="segmented">
-                    {[3, 5, 10].map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        className={`segmented-btn ${rounds === r ? 'active' : ''}`}
-                        onClick={() => setRounds(r)}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <NumericSettingControl
+                  label="Runden"
+                  ariaLabel="Anzahl der Runden"
+                  value={rounds}
+                  onChange={setRounds}
+                  min={1}
+                  max={100}
+                  step={1}
+                  presets={[
+                    { value: 3, label: '3' },
+                    { value: 5, label: '5' },
+                    { value: 10, label: '10' },
+                    { value: 20, label: '20' },
+                  ]}
+                  formatHint={(v) => `${v} ${v === 1 ? 'Runde' : 'Runden'}`}
+                />
               )}
             </div>
           </div>

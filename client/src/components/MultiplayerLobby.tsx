@@ -40,6 +40,7 @@ import {
   getPlayerPinColor,
   MAP_TILE_PROVIDERS,
 } from '../utils/mapPins';
+import { formatDurationHint, NumericSettingControl } from './NumericSettingControl';
 
 interface MultiplayerLobbyProps {
   stats: PlayerStats;
@@ -942,60 +943,68 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-              <div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Zeit/Runde</div>
-                <div className="segmented">
-                  {[0, 30, 60, 120].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={!isHost}
-                      className={`segmented-btn ${room.settings.timeLimitSec === s ? 'active' : ''}`}
-                      onClick={() => updateSetting({ timeLimitSec: s })}
-                    >
-                      {s === 0 ? '∞' : `${s}s`}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <NumericSettingControl
+                label={
+                  <>
+                    <Clock size={13} /> Zeit / Runde
+                  </>
+                }
+                ariaLabel="Zeitlimit pro Runde in Sekunden"
+                value={room.settings.timeLimitSec}
+                onChange={(v) => updateSetting({ timeLimitSec: v })}
+                disabled={!isHost}
+                min={0}
+                max={3600}
+                step={5}
+                unit="s"
+                presets={[
+                  { value: 0, label: '∞' },
+                  { value: 30, label: '30s' },
+                  { value: 60, label: '60s' },
+                  { value: 120, label: '2m' },
+                ]}
+                formatHint={(v) => formatDurationHint(v, 'Unbegrenzt')}
+              />
 
-              <div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Nach 1. Tipp</div>
-                <div className="segmented">
-                  {[0, 15, 25].map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={!isHost}
-                      className={`segmented-btn ${room.settings.afterFirstGuessSec === s ? 'active' : ''}`}
-                      onClick={() => updateSetting({ afterFirstGuessSec: s })}
-                    >
-                      {s === 0 ? 'Aus' : `${s}s`}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <NumericSettingControl
+                label="Nach 1. Tipp"
+                ariaLabel="Countdown nach dem ersten Tipp in Sekunden"
+                value={room.settings.afterFirstGuessSec}
+                onChange={(v) => updateSetting({ afterFirstGuessSec: v })}
+                disabled={!isHost}
+                min={0}
+                max={300}
+                step={5}
+                unit="s"
+                presets={[
+                  { value: 0, label: 'Aus' },
+                  { value: 15, label: '15s' },
+                  { value: 25, label: '25s' },
+                ]}
+                formatHint={(v) => formatDurationHint(v, 'Aus')}
+              />
             </div>
 
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', flexWrap: 'wrap' }}>
               {room.settings.mode === 'party' && (
-                <div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: 6 }}>Runden</div>
-                  <div className="segmented">
-                    {[3, 5, 8, 10].map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        disabled={!isHost}
-                        className={`segmented-btn ${room.settings.rounds === r ? 'active' : ''}`}
-                        onClick={() => updateSetting({ rounds: r })}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <NumericSettingControl
+                  label="Runden"
+                  ariaLabel="Anzahl der Runden"
+                  value={room.settings.rounds}
+                  onChange={(v) => updateSetting({ rounds: v })}
+                  disabled={!isHost}
+                  min={1}
+                  max={100}
+                  step={1}
+                  presets={[
+                    { value: 3, label: '3' },
+                    { value: 5, label: '5' },
+                    { value: 10, label: '10' },
+                    { value: 20, label: '20' },
+                  ]}
+                  formatHint={(v) => `${v} ${v === 1 ? 'Runde' : 'Runden'}`}
+                />
               )}
 
               <div>

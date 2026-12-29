@@ -172,10 +172,23 @@ export class RoomManager {
   updateSettings(socket, newSettings) {
     const room = this.rooms.get(socket.data.roomCode);
     if (!room || room.hostId !== socket.id || room.status !== 'lobby') return;
-    room.settings = {
+    const next = {
       ...room.settings,
       ...newSettings,
     };
+    if (newSettings?.rounds !== undefined) {
+      const r = Math.round(Number(newSettings.rounds));
+      next.rounds = Number.isFinite(r) ? Math.min(100, Math.max(1, r)) : 5;
+    }
+    if (newSettings?.timeLimitSec !== undefined) {
+      const t = Math.round(Number(newSettings.timeLimitSec));
+      next.timeLimitSec = Number.isFinite(t) ? Math.min(3600, Math.max(0, t)) : 60;
+    }
+    if (newSettings?.afterFirstGuessSec !== undefined) {
+      const a = Math.round(Number(newSettings.afterFirstGuessSec));
+      next.afterFirstGuessSec = Number.isFinite(a) ? Math.min(300, Math.max(0, a)) : 15;
+    }
+    room.settings = next;
     this.broadcastRoom(room);
   }
 
