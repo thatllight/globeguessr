@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Layers, Maximize2, Minimize2, Pin, PinOff, Send } from 'lucide-react';
+import { Layers, LocateFixed, Maximize2, Minimize2, Pin, PinOff, Send } from 'lucide-react';
 import { createPinIcon, createTileLayerGroup, MAP_TILE_PROVIDERS, MapTileKey } from '../utils/mapPins';
 
 interface GuessMiniMapProps {
@@ -11,6 +11,7 @@ interface GuessMiniMapProps {
   submitted?: boolean;
   submitLabel?: string;
   initialBounds?: [number, number, number, number];
+  focusKey?: string | number;
   expanded: boolean;
   pinned: boolean;
   onToggleExpand: () => void;
@@ -27,6 +28,7 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   submitted = false,
   submitLabel = 'Tipp abgeben (Space)',
   initialBounds,
+  focusKey,
   expanded,
   pinned,
   onToggleExpand,
@@ -38,6 +40,9 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   const mapRef = useRef<L.Map | null>(null);
   const tileGroupRef = useRef<L.LayerGroup | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const initialBoundsRef = useRef<[number, number, number, number] | undefined>(initialBounds);
+  const userInteractedRef = useRef<boolean>(false);
+  const isProgrammaticMoveRef = useRef<boolean>(false);
 
   const [hovered, setHovered] = useState(false);
   const [tileKey, setTileKey] = useState<MapTileKey>('street');
@@ -46,6 +51,43 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
   );
 
   const isBig = expanded || pinned || hovered;
+  const boundsSignature = initialBounds ? initialBounds.join(',') : '';
+
+  useEffect(() => {
+    initialBoundsRef.current = initialBounds;
+  }, [boundsSignature, initialBounds]);
+
+  const fitToBounds = useCallback(
+    (map: L.Map, bounds: [number, number, number, number]): boolean => {
+      const el = mapElRef.current;
+      if (!el || el.clientWidth === 0 || el.clientHeight === 0) return false;
+      const [s, w, n, e] = bounds;
+      isProgrammaticMoveRef.current = true;
+      try {
+        map.invalidateSize({ animate: false });
+        map.fitBounds(
+          [
+            [s, w],
+            [n, e],
+          ],
+          { padding: [14, 14], maxZoom: 15, animate: false }
+        );
+      } finally {
+        isProgrammaticMoveRef.current = false;
+      }
+      return true;
+    },
+    []
+  );
+
+  const resetToWorldView = useCallback((map: L.Map) => {
+    isProgrammaticMoveRef.current = true;
+    try {
+      map.setView([22, 10], 2, { animate: false });
+    } finally {
+      isProgrammaticMoveRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 768);
@@ -77,15 +119,18 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
 
     applyTileLayer(map, tileKey);
 
-    if (initialBounds) {
-      const [s, w, n, e] = initialBounds;
-      map.fitBounds(
-        [
-          [s, w],
-          [n, e],
-        ],
-        { padding: [12, 12], maxZoom: 13 }
-      );
+    map.on('dragstart', () => {
+      userInteractedRef.current = true;
+    });
+
+    map.on('zoomstart', () => {
+      if (!isProgrammaticMoveRef.current) {
+        userInteractedRef.current = true;
+      }
+    });
+
+    if (initialBoundsRef.current) {
+      fitToBounds(map, initialBoundsRef.current);
     }
 
     map.on('click', (ev: L.LeafletMouseEvent) => {
@@ -97,6 +142,10 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
 
     const ro = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
+      const bounds = initialBoundsRef.current;
+      if (bounds && !userInteractedRef.current) {
+        fitToBounds(map, bounds);
+      }
     });
     ro.observe(mapElRef.current);
 
@@ -107,7 +156,19 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
       markerRef.current = null;
       tileGroupRef.current = null;
     };
-  }, []);
+  }, [fitToBounds]);
+
+  // Re-focus map whenever the selected city/country bounds or round changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    userInteractedRef.current = false;
+    if (initialBoundsRef.current) {
+      fitToBounds(map, initialBoundsRef.current);
+    } else {
+      resetToWorldView(map);
+    }
+  }, [boundsSignature, focusKey, fitToBounds, resetToWorldView]);
 
   // Re-bind click handler if disabled/submitted changes
   useEffect(() => {
@@ -147,13 +208,27 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
     }
   }, [guess, pinColor, pinLabel]);
 
-  // Invalidate size after CSS resize transition
+  // Invalidate size after CSS resize transition and re-fit if user hasn't manually panned/zoomed
   useEffect(() => {
     const t = setTimeout(() => {
-      mapRef.current?.invalidateSize({ animate: false });
+      const map = mapRef.current;
+      if (!map) return;
+      map.invalidateSize({ animate: false });
+      const bounds = initialBoundsRef.current;
+      if (bounds && !userInteractedRef.current) {
+        fitToBounds(map, bounds);
+      }
     }, 240);
     return () => clearTimeout(t);
-  }, [isBig, isMobile, expanded]);
+  }, [isBig, isMobile, expanded, fitToBounds]);
+
+  const handleRecenter = () => {
+    const map = mapRef.current;
+    const bounds = initialBoundsRef.current;
+    if (!map || !bounds) return;
+    userInteractedRef.current = false;
+    fitToBounds(map, bounds);
+  };
 
   const cycleTiles = () => {
     const order: MapTileKey[] = ['street', 'satellite', 'terrain', 'dark', 'osm'];
@@ -195,6 +270,17 @@ export const GuessMiniMap: React.FC<GuessMiniMapProps> = ({
             </button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            {initialBounds && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ padding: '4px 7px' }}
+                onClick={handleRecenter}
+                title="Auf Stadt/Land zentrieren"
+              >
+                <LocateFixed size={13} />
+              </button>
+            )}
             {!isMobile && (
               <button
                 type="button"

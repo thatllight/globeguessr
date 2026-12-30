@@ -1,5 +1,5 @@
-import { MedalTier } from '../types/game';
-import { guessCountryByCoordsFallback } from '../data/countryGeo';
+import { MapDefinition, MedalTier } from '../types/game';
+import { findCountryByCode, guessCountryByCoordsFallback } from '../data/countryGeo';
 
 const EARTH_RADIUS_KM = 6371.0088;
 
@@ -18,6 +18,29 @@ export function boundsScaleKm(bounds?: [number, number, number, number]): number
   const [south, west, north, east] = bounds;
   const diag = haversineKm(south, west, north, east);
   return Math.max(diag, 2);
+}
+
+/**
+ * Returns the map bounding box to auto-zoom the guess map onto when playing
+ * a single city or single country map; returns undefined for world/custom maps.
+ */
+export function getMapFocusBounds(
+  map?: Pick<MapDefinition, 'type' | 'bounds' | 'countryCode'> | null
+): [number, number, number, number] | undefined {
+  if (!map || (map.type !== 'city' && map.type !== 'country')) return undefined;
+  const isValid = (b?: [number, number, number, number]): b is [number, number, number, number] =>
+    Array.isArray(b) &&
+    b.length === 4 &&
+    b.every((v) => typeof v === 'number' && Number.isFinite(v)) &&
+    b[0] < b[2] &&
+    b[1] < b[3];
+
+  if (isValid(map.bounds)) return map.bounds;
+  if (map.type === 'country' && map.countryCode) {
+    const country = findCountryByCode(map.countryCode);
+    if (isValid(country?.bounds)) return country.bounds;
+  }
+  return undefined;
 }
 
 export function calculateScore(distanceKm: number, mapScaleKm = 14916.862): number {

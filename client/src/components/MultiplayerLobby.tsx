@@ -30,7 +30,7 @@ import {
 import { P2PMultiplayerSession } from '../services/p2pMultiplayer';
 import { CITY_MAPS, COUNTRY_MAPS, WORLD_MAPS } from '../data/maps';
 import { COUNTRIES, findCountryByCode } from '../data/countryGeo';
-import { formatDistance, reverseGeocode } from '../services/geoService';
+import { formatDistance, getMapFocusBounds, reverseGeocode } from '../services/geoService';
 import { PanoramaViewer } from './PanoramaViewer';
 import { Compass } from './Compass';
 import { GuessMiniMap } from './GuessMiniMap';
@@ -802,6 +802,8 @@ export const MultiplayerLobby: React.FC<MultiplayerLobbyProps> = ({
           disabled={Boolean(me?.eliminated)}
           submitted={submitted}
           submitLabel={me?.eliminated ? 'Ausgeschieden (Zuschauer)' : 'Tipp abgeben'}
+          initialBounds={getMapFocusBounds(room.settings.mapConfig)}
+          focusKey={`${room.settings.mapConfig?.id || 'world'}-${roundStart.roundNumber}`}
           expanded={mapExpanded}
           pinned={mapPinned}
           onToggleExpand={() => setMapExpanded((v) => !v)}

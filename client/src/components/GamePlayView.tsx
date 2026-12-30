@@ -15,7 +15,7 @@ import {
   RoundGuessRecord,
 } from '../types/game';
 import { fetchValidatedRoundLocation } from '../services/panoramaProvider';
-import { boundsScaleKm, calculateScore, haversineKm, reverseGeocode } from '../services/geoService';
+import { boundsScaleKm, calculateScore, getMapFocusBounds, haversineKm, reverseGeocode } from '../services/geoService';
 import { recordGameResult } from '../services/storageService';
 import { PanoramaViewer } from './PanoramaViewer';
 import { Compass } from './Compass';
@@ -447,7 +447,8 @@ export const GamePlayView: React.FC<GamePlayViewProps> = ({
         onSelectGuess={setGuess}
         onSubmitGuess={() => finalizeGuess(guess)}
         disabled={phase !== 'playing' || submitting}
-        initialBounds={config.map.type === 'city' || config.map.type === 'country' ? config.map.bounds : undefined}
+        initialBounds={getMapFocusBounds(config.map)}
+        focusKey={`${config.map.id}-${roundNumber}`}
         expanded={mapExpanded}
         pinned={mapPinned}
         onToggleExpand={() => setMapExpanded((v) => !v)}
